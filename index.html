@@ -2599,6 +2599,29 @@ function statHint(){
   else { h.textContent='＋ สถานที่ใหม่ → เลือกหรือพิมพ์ประเภทสถานที่'; h.className='st-hint new'; if($f('tPlaceType').dataset.auto){ $f('tPlaceType').value=''; delete $f('tPlaceType').dataset.auto; } $f('tPlaceType').disabled=false; }
 }
 $f('tStatPlace').addEventListener('input', statHint);
+/* เลือกสถานที่เดิม → ใส่ละติจูด/ลองจิจูดที่เคยบันทึกไว้ให้ (เหตุครั้งล่าสุดที่สถานที่ตรงกัน) · แก้/ปักหมุดใหม่ทับได้ */
+let coordAuto=null;
+function oldCoordOf(name){
+  const n=normS(name); if(!n) return null;
+  const core=normS(String(name).split(/\s(?:ต\.|ตำบล|อ\.|อำเภอ|จ\.|จังหวัด)/)[0]);
+  const hit=(RAW||[]).filter(r=>r.coord&&isFinite(r.coord.lat)&&isFinite(r.coord.lng)).map(r=>{ const l=normS(r.location);
+    return {r,score: l===n?3 : (core.length>=6&&l.includes(core))?2 : (l.length>=6&&n.includes(l))?1 : 0}; }).filter(x=>x.score);
+  if(!hit.length) return null;
+  hit.sort((a,b)=>b.score-a.score || ((b.r.start?+b.r.start:0)-(a.r.start?+a.r.start:0)));
+  return hit[0].r;
+}
+function statCoord(){
+  const f=statFind(), lat=$f('tLat'), lng=$f('tLng');
+  const mine=coordAuto&&lat.value===coordAuto.lat&&lng.value===coordAuto.lng;   // ยังเป็นพิกัดที่ระบบใส่ให้ (ผู้ใช้ยังไม่แก้)
+  if((lat.value||lng.value)&&!mine) return;                                       // ผู้ใช้ปักหมุด/พิมพ์พิกัดเองแล้ว ไม่ทับ
+  const r=f?oldCoordOf(f.location):null;
+  if(!r){ if(mine){ lat.value=''; lng.value=''; if(pmark&&pmap){ pmap.removeLayer(pmark); pmark=null; } const zo=$f('tZone'); zo.textContent='— ปักหมุดแล้วบอกให้เอง —'; zo.classList.remove('out'); } coordAuto=null; return; }
+  const a=(+r.coord.lat).toFixed(6), b=(+r.coord.lng).toFixed(6);
+  lat.value=a; lng.value=b; coordAuto={lat:a,lng:b};
+  if(window.L){ initPick(); setPick(+a,+b,true); } else { const z=zoneOf({lat:+a,lng:+b}); const zo=$f('tZone'); zo.textContent=z; zo.classList.toggle('out', z==='นอกเขต'); }
+  const h=$f('tStatHint'); h.textContent+=` · 📍 ใส่พิกัดเดิมให้แล้ว${r.date_raw?` (จากเหตุ ${String(r.date_raw).split(/\s/)[0]})`:''} · ย้ายหมุดได้ถ้าไม่ตรง`;
+}
+$f('tStatPlace').addEventListener('input', statCoord);
 $f('tPlace').addEventListener('blur', ()=>{ if(!$f('tStatPlace').value.trim() && $f('tPlace').value.trim()){ $f('tStatPlace').value=$f('tPlace').value.trim(); statHint(); } });
 let pmap=null, pmark=null;
 function initPick(){
