@@ -993,7 +993,8 @@ if(/[?&](from|to)=/.test(location.search)){ document.getElementById('bootLoader'
       </div>
     </label>
     <button class="btn btn-reset" onclick="loadData(false)">🔄 รีเฟรช</button>
-    <button class="btn btn-print" onclick="window.print()">🖨️ พิมพ์รายงาน</button>
+    <button class="btn btn-reset" id="dashSnap" type="button" title="บันทึกภาพสรุปสถิติ (การ์ดตัวเลข + กราฟทั้งหมด) ตามตัวกรองที่เลือก">📸 บันทึกภาพ</button>
+    <button class="btn btn-print" id="dashPrint" type="button" title="พิมพ์สรุปสถิติลงกระดาษ A4 1 หน้า (หรือบันทึกเป็น PDF)">🖨️ พิมพ์ A4</button>
   </div>
 </nav>
 <div class="controls">
@@ -2993,6 +2994,89 @@ setInterval(()=>loadData(true), REFRESH_MS);
   });
   document.getElementById('a2hsClose').addEventListener('click', () => dlg.close());
   dlg.addEventListener('click', e => { if(e.target === dlg) dlg.close(); });
+})();
+</script>
+<style>
+.snapping *, .snapping *::before, .snapping *::after{animation:none!important;transition:none!important}
+#snapBusy{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:rgba(15,23,42,.35);color:#fff;font:600 16px 'Prompt',sans-serif}
+#snapBusy span{background:#1e3a8a;padding:14px 22px;border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.3)}
+</style>
+<script>
+/* ---------- บันทึกภาพ / พิมพ์ A4: สรุปสถิติ (การ์ดตัวเลข + กราฟทั้งหมดในแท็บภาพรวม) ตามตัวกรองปัจจุบัน ---------- */
+(function(){
+  let h2iP = null, fontP = null;
+  const loadH2I = ()=> window.htmlToImage ? Promise.resolve() : (h2iP = h2iP || new Promise((res, rej)=>{ const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js'; sc.onload = res; sc.onerror = ()=>{ h2iP = null; rej(new Error('load')); }; document.head.appendChild(sc); }));
+  const toData = u=>fetch(u).then(r=>r.blob()).then(b=>new Promise(res=>{ const fr = new FileReader(); fr.onload = ()=>res(fr.result); fr.readAsDataURL(b); }));
+  const fontCSS = ()=> fontP = fontP || fetch('https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap').then(r=>r.text()).then(async css=>{
+    const out = [];
+    for(const b of css.split(/(?=\/\* )/).filter(b=>/\/\* (thai|latin) \*\//.test(b))){ const m = b.match(/url\((https:[^)]+)\)/); out.push(m ? b.replace(m[1], await toData(m[1])) : b); }
+    return out.join('\n');
+  }).catch(()=>{ fontP = null; return undefined; });
+  const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const PC = !IOS && !matchMedia('(pointer:coarse)').matches;
+  const wait = ms=>new Promise(r=>setTimeout(r, ms));
+  const thDate = ()=>new Date().toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'numeric'});
+  const busy = on=>{ let b = document.getElementById('snapBusy'); if(on){ if(!b){ b = document.createElement('div'); b.id = 'snapBusy'; b.innerHTML = '<span>⏳ กำลังสร้างภาพสรุป…</span>'; document.body.appendChild(b); } } else if(b) b.remove(); };
+
+  async function dashBlob(){
+    const panel = document.getElementById('panel-overview');
+    if(panel.hidden){ showTab('overview', true); await wait(900); }          // ต้องอยู่แท็บภาพรวมก่อน กราฟถึงจะวาด
+    await Promise.all([loadH2I(), fontCSS()]);
+    try{ await document.fonts.ready; }catch(_){}
+    const main = document.querySelector('main'), ph = main.querySelector('.print-header'), kpi = main.querySelector('.kpi-row');
+    const keep = new Set([ph, kpi, panel]);
+    // หัวรายงาน: วันที่ + ตัวกรองที่ใช้อยู่
+    const chips = [...document.querySelectorAll('#chips .chip')].map(c=>c.textContent.replace(/[✕×]/g,'').trim()).filter(Boolean);
+    const pd = document.getElementById('printDate'), oldPd = pd.textContent;
+    pd.textContent = `สถานีตำรวจภูธรบางบ่อ · ข้อมูล ณ วันที่ ${thDate()}` + (chips.length ? ` · ตัวกรอง: ${chips.join(' · ')}` : ' · ทุกช่วงเวลา');
+    const oldPh = ph.style.display; ph.style.display = 'block';
+    document.body.classList.add('snapping');
+    await wait(60);
+    try{
+      const top = main.getBoundingClientRect().top, bottom = panel.getBoundingClientRect().bottom;
+      const bg = getComputedStyle(document.body).backgroundColor || '#ffffff';
+      const opt = { pixelRatio: 2, backgroundColor: bg, fontEmbedCSS: await fontCSS(), width: main.offsetWidth, height: Math.ceil(bottom - top + 14),
+        filter: n => !(n.parentElement === main && !keep.has(n)) };
+      await htmlToImage.toBlob(main, opt);                                       // รอบแรก: โหลดฟอนต์/รูป
+      return await htmlToImage.toBlob(main, opt);
+    } finally {
+      document.body.classList.remove('snapping'); ph.style.display = oldPh; pd.textContent = oldPd;
+    }
+  }
+  const fileName = ()=>('สรุปรถจักรยานยนต์หาย_' + thDate()).replace(/[\\/:*?"<>|]+/g,' ').replace(/\s+/g,'_') + '.png';
+
+  async function run(btn, kind){
+    if(btn.disabled) return;
+    const old = btn.innerHTML; btn.disabled = true; busy(true);
+    try{
+      const blob = await dashBlob(); if(!blob) throw new Error('blob');
+      if(kind === 'print'){ printImg(blob); return; }
+      const name = fileName();
+      let f = null; try{ f = new File([blob], name, {type:'image/png'}); }catch(_){}
+      if(!PC && f && navigator.canShare && navigator.canShare({files:[f]})){
+        try{ await navigator.share({files:[f], title:'สรุปรถจักรยานยนต์หาย'}); return; }catch(err){ if(err && err.name === 'AbortError') return; }
+      }
+      const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u), 5000);
+    }catch(err){ alert('สร้างภาพไม่สำเร็จ ลองใหม่อีกครั้ง'); }
+    finally{ busy(false); btn.disabled = false; btn.innerHTML = old; }
+  }
+  /* พิมพ์ภาพสรุปลง A4 แนวตั้ง 1 หน้า (ภาพเดียวกับปุ่มบันทึกภาพ จึงตรงกับหน้าจอ) */
+  function printImg(blob){
+    const fr = new FileReader();
+    fr.onload = ()=>{
+      document.getElementById('dashPrintFrame')?.remove();
+      const f = document.createElement('iframe'); f.id = 'dashPrintFrame'; f.title = 'พิมพ์';
+      f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+      document.body.appendChild(f);
+      const d = f.contentDocument;
+      d.open(); d.write(`<!doctype html><html><head><meta charset="utf-8"><title>${fileName().replace(/\.png$/,'')}</title><style>@page{size:A4 portrait;margin:7mm}html,body{margin:0;background:#fff}img{display:block;width:100%;height:auto;max-height:282mm;object-fit:contain;margin:0 auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body><img src="${fr.result}"></body></html>`); d.close();
+      const go = ()=>{ f.contentWindow.focus(); f.contentWindow.print(); };
+      const im = d.querySelector('img'); if(im.complete) setTimeout(go, 200); else im.onload = ()=>setTimeout(go, 200);
+    };
+    fr.readAsDataURL(blob);
+  }
+  document.getElementById('dashSnap').addEventListener('click', e=>run(e.currentTarget, 'snap'));
+  document.getElementById('dashPrint').addEventListener('click', e=>run(e.currentTarget, 'print'));
 })();
 </script>
 </body>
