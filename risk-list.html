@@ -1208,7 +1208,7 @@ a,button,label,summary,[role=button],[data-tab],[data-view]{-webkit-tap-highligh
   #rvDlg .bd{max-height:calc(100dvh - 200px)}
 }
 td.rr{white-space:nowrap}.rr-btn{display:block;width:100%;margin:2px 0;border:1px solid var(--border);background:var(--surface2);color:var(--text-2);border-radius:8px;padding:4px 8px;font:600 12px 'Prompt',sans-serif;cursor:pointer;white-space:nowrap}
-.rr-btn:hover{border-color:#1d4ed8;color:#1d4ed8}.rr-btn[data-k="4"]{background:transparent}.rr-btn:disabled{opacity:.6;cursor:wait}
+.rr-btn:hover{border-color:#1d4ed8;color:#1d4ed8}.rr-btn[data-k="2"]{background:transparent}.rr-btn:disabled{opacity:.6;cursor:wait}
 </style>
 </head>
 <body>
@@ -1581,7 +1581,7 @@ function renderTable(F){
       + `<td>${esc(s.behave||'–')}<small>${s.place && s.place!=='-'?`📍 ${esc(s.place)}`:''}${r.weapon?` · ⚠️ ${esc(s.weapon)}`:''}</small></td>`
       + `<td>${s.phone?`<a class="fl" href="tel:${esc(s.phone)}">${esc(fmtPhone(s.phone))}</a>`:'–'}<small>${esc(maskId(s.idno))}</small><small>${esc(s.addr||'')}</small></td>`
       + `<td>${s.files && s.files.length?`<button class="ph-btn" type="button" data-row="${r.row}">📷 ${s.files.length>1?s.files.length+' รูป':'ดู'}</button>`:'–'}</td>`
-      + `<td class="rr"><button class="rr-btn" type="button" data-row="${r.row}" data-k="1" title="รายงานบุคคล A4 แบบ 1 (ทางการ กรมท่า) · บันทึกเป็น PDF ได้">📄 แบบ 1</button><button class="rr-btn" type="button" data-row="${r.row}" data-k="4" title="รายงานบุคคล A4 แบบ 4 (แบบฟอร์มตาราง ขาวดำ) · บันทึกเป็น PDF ได้">📄 แบบ 4</button></td>`
+      + `<td class="rr"><button class="rr-btn" type="button" data-row="${r.row}" data-k="1" title="รายงานบุคคล A4 แบบ 1 (ทางการ กรมท่า) · บันทึกเป็น PDF ได้">📄 แบบ 1</button><button class="rr-btn" type="button" data-row="${r.row}" data-k="2" title="รายงานบุคคล A4 แบบ 2 (แบบฟอร์มตาราง ขาวดำ) · บันทึกเป็น PDF ได้">📄 แบบ 2</button><button class="rr-btn" type="button" data-row="${r.row}" data-k="3" title="รายงานบุคคล A4 แบบ 3 (แบบฟอร์มตาราง สี) · บันทึกเป็น PDF ได้">📄 แบบ 3</button></td>`
       + `</tr>`;
   }).join('');
   $('tbl').innerHTML = head + `<tbody>${rows || `<tr><td colspan="8" class="sz-empty">ไม่พบรายการตามตัวกรอง</td></tr>`}</tbody>`;
@@ -1943,7 +1943,7 @@ async function load(quiet, pre){
 </script>
 <script>/* สลับแท็บ: เนื้อหาจางเข้า */document.addEventListener('click',e=>{ if(e.target.closest('[data-view]')) document.documentElement.classList.add('tabbed'); },true);</script>
 <script src="snap.js?v=6"></script>
-<script src="risk-report.js?v=2"></script>
+<script src="risk-report.js?v=3"></script>
 <script>
 SnapDash({ snapBtn:'dashSnap', printBtn:'dashPrint', designBtn:'dashDesign', icon:'⚠️', title:'รายงานสรุปกลุ่มเสี่ยงในพื้นที่', file:'สรุปกลุ่มเสี่ยง', pad:16, printWidths:[1000, 1150, 1300, 1450],
   root: ()=>document.getElementById('panelList'),

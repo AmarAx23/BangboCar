@@ -1,4 +1,4 @@
-/* risk-report.js — รายงานบุคคลกลุ่มเสี่ยง A4 (แบบ 1 ทางการ กรมท่า · แบบ 4 แบบฟอร์มตารางราชการ ขาวดำ)
+/* risk-report.js — รายงานบุคคลกลุ่มเสี่ยง A4 (แบบ 1 ทางการ กรมท่า · แบบ 2 แบบฟอร์มตาราง ขาวดำ · แบบ 3 แบบฟอร์มตาราง สี)
    ใช้ข้อมูลที่โหลดแล้วในหน้า (R + STAFF หลังใส่รหัสเจ้าหน้าที่) · สร้างในเครื่อง ไม่ส่งข้อมูลออก
    เปิดหน้าพิมพ์ → เลือก "บันทึกเป็น PDF" ได้ */
 (function(){
@@ -94,7 +94,7 @@ table{font-size:10.5px}th{background:#0b2559;color:#fff;font-weight:600;padding:
   }
 
   /* ---------- แบบ 4 แบบฟอร์มตารางราชการ ขาวดำ ---------- */
-  function style4(d){
+  function style4(d, color){
     const css = `.page{padding:12mm 14mm 10mm;font-size:12.5px;color:#000}
 .c{text-align:center}.c img{width:46px;height:53px;object-fit:contain;filter:grayscale(1)}.c h1{font-size:18px;margin-top:2px}.c p{font-size:12px}
 .secret{position:absolute;top:9mm;right:14mm;border:1.5px solid #000;padding:1px 8px;font-weight:700;font-size:11px}
@@ -108,8 +108,15 @@ table.h{font-size:11px}table.h th,table.h td{border:1px solid #000;padding:3px 5
 .pg{display:grid;grid-template-columns:repeat(4,1fr);gap:3mm}.pg div{border:1px solid #000;height:22mm;overflow:hidden}.pg img.ph{filter:grayscale(1)}
 .sig{display:grid;grid-template-columns:1fr 1fr;gap:10mm;text-align:center;margin-top:auto;padding-top:3mm;font-size:12px;line-height:1.75;break-inside:avoid}
 .ft{font-size:9.5px;color:#555;margin-top:3mm;display:flex;justify-content:space-between}`;
+    const cssColor = color ? `.page{color:#0f172a}.c img,.phc img.ph,.pg img.ph{filter:none}.c h1{color:#0b2559}.c p{color:#334155}
+.secret{border-color:#b91c1c;color:#b91c1c}
+table.f td,table.f th,table.h th,table.h td,.pg div,.cm{border-color:#64748b!important}
+table.f th,table.h th{background:#0b2559;color:#fff}.lb{background:#eef3fb;color:#0b2559}
+.st{color:#0b2559;border-left:4px solid #c9a227;padding-left:6px}
+.lvr{color:#dc2626;font-weight:700}.lvy{color:#d97706;font-weight:700}.lvg{color:#16a34a;font-weight:700}.wy{color:#b91c1c;font-weight:700}
+table.h tr:nth-child(even) td{background:#f8fafc}.ft{color:#64748b}` : '';
     const val = x=> x ? e(x) : '<span style="color:#888">–</span>';
-    const lv = ['r','y','g'].map(k=>`<span class="box">${d.lk === k ? '✓' : ''}</span>${LVN[k].replace('สี','')}`).join('');
+    const lv = ['r','y','g'].map(k=>`<span class="box">${d.lk === k ? '✓' : ''}</span><span class="${color && d.lk === k ? 'lv' + k : ''}">${LVN[k].replace('สี','')}</span>`).join('');
     const more = d.ph.slice(1, 5);
     const body = `<div class="secret">ลับ</div>
 <div class="c"><img src="${d.logo}" alt=""><h1>แบบบันทึกข้อมูลบุคคลกลุ่มเสี่ยง</h1><p>สถานีตำรวจภูธรบางบ่อ อำเภอบางบ่อ จังหวัดสมุทรปราการ</p></div>
@@ -122,15 +129,15 @@ table.h{font-size:11px}table.h th,table.h td{border:1px solid #000;padding:3px 5
 <tr><th colspan="3">ส่วนที่ 2 ข้อมูลความเสี่ยงและการพบ</th></tr>
 <tr><td class="lb">ประเภทกลุ่มเสี่ยง</td><td colspan="2">${val(d.type)}</td></tr><tr><td class="lb">ระดับความเสี่ยง</td><td colspan="2">${lv}</td></tr>
 <tr><td class="lb">สถานที่พบ / จับกุม</td><td colspan="2">${val(d.place)}</td></tr><tr><td class="lb">ข้อหา / พฤติกรรม</td><td colspan="2">${val(d.behave)}</td></tr>
-<tr><td class="lb">อาวุธ / สิ่งผิดกฎหมาย</td><td colspan="2"><span class="box">${d.weapon ? '✓' : ''}</span>มี${d.weapon ? ` ระบุ ${e(d.weapon)}` : ''} <span class="box">${d.weapon ? '' : '✓'}</span>ไม่มี</td></tr></table>
+<tr><td class="lb">อาวุธ / สิ่งผิดกฎหมาย</td><td colspan="2"><span class="box">${d.weapon ? '✓' : ''}</span><span class="${d.weapon ? 'wy' : ''}">มี${d.weapon ? ` ระบุ ${e(d.weapon)}` : ''}</span> <span class="box">${d.weapon ? '' : '✓'}</span>ไม่มี</td></tr></table>
 <div class="st">ส่วนที่ 3 ประวัติการบันทึก (${d.hist.length} ครั้ง${d.hist.length > d.rows.length ? ` · แสดง ${d.rows.length} ครั้งล่าสุด` : ''})</div>
 <table class="h"><tr><th style="width:10mm">ครั้งที่</th><th style="width:18mm">วันที่</th><th>ประเภท</th><th style="width:13mm">ระดับ</th><th>สถานที่</th><th>พฤติกรรม</th><th style="width:18mm">อาวุธ</th></tr>
-${d.rows.map((h,i)=>`<tr><td style="text-align:center">${d.hist.length - i}</td><td>${e(h.date)}</td><td>${e(h.type)}</td><td>${e(h.lv)}</td><td>${e(h.place)}</td><td>${e(h.behave)}</td><td>${e(h.weapon)}</td></tr>`).join('')}</table>
-<div class="st">ส่วนที่ 4 ความเห็นเจ้าหน้าที่</div><div style="border:1px solid #000;height:${more.length ? 16 : 30}mm"></div>
+${d.rows.map((h,i)=>`<tr><td style="text-align:center">${d.hist.length - i}</td><td>${e(h.date)}</td><td>${e(h.type)}</td><td class="${color ? 'lv' + h.lk : ''}">${e(h.lv)}</td><td>${e(h.place)}</td><td>${e(h.behave)}</td><td>${e(h.weapon)}</td></tr>`).join('')}</table>
+<div class="st">ส่วนที่ 4 ความเห็นเจ้าหน้าที่</div><div class="cm" style="border:1px solid #000;height:${more.length ? 16 : 30}mm"></div>
 ${more.length ? `<div class="st">ส่วนที่ 5 รูปถ่ายประกอบ</div><div class="pg">${[0,1,2,3].map(i=>`<div>${more[i] ? `<img class="ph" src="${more[i]}" alt="">` : ''}</div>`).join('')}</div>` : ''}
 <div class="sig"><div>ลงชื่อ ......................................... ผู้รายงาน<br>( ......................................... )<br>ตำแหน่ง .........................................</div><div>ลงชื่อ ......................................... ผู้ตรวจสอบ<br>( ......................................... )<br>ตำแหน่ง .........................................</div></div>
 <div class="ft"><span>สร้างจากระบบ BangboCar · พิมพ์ ${e(d.printed)} · ข้อมูลส่วนบุคคล ห้ามเผยแพร่</span><span>${e(d.no)}</span></div>`;
-    return {css, body};
+    return {css: css + cssColor, body};
   }
 
   async function build(rowNo){
@@ -167,7 +174,7 @@ ${more.length ? `<div class="st">ส่วนที่ 5 รูปถ่าย�
     const old = btn ? btn.textContent : ''; if(btn){ btn.disabled = true; btn.textContent = '⏳'; }
     try{
       const d = await build(rowNo);
-      const {css, body} = kind === 4 ? style4(d) : style1(d);
+      const {css, body} = kind === 2 ? style4(d, false) : kind === 3 ? style4(d, true) : style1(d);
       const title = `รายงานบุคคล_${(d.name || d.no).replace(/\s+/g,'_')}_แบบ${kind}`;
       print(`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>${e(title)}</title>${FONT}<style>${BASE}${css}</style></head><body><div class="page">${body}</div></body></html>`, title);
     }catch(err){
