@@ -1,7 +1,7 @@
 /* snap.js — ปุ่ม "บันทึกภาพ / แชร์เข้า LINE" + "พิมพ์ A4" สำหรับหน้าสรุปสถิติ
    ใช้: SnapDash({ snapBtn, printBtn, root:()=>el, keep:child=>bool, end:()=>el, ensure:async()=>{}, title, sub:()=>'', file:'ชื่อไฟล์' })
    - คอม: ดาวน์โหลด PNG · มือถือ: เปิดหน้าแชร์ (เลือก LINE ได้)
-   - พิมพ์ A4: ภาพเดียวกัน ลง A4 แนวตั้ง 1 หน้า */
+   - พิมพ์ A4: จัดความกว้างให้พอดี A4 แนวนอน 1 หน้า */
 (function(){
   let h2iP = null, fontP = null;
   const loadH2I = ()=> window.htmlToImage ? Promise.resolve() : (h2iP = h2iP || new Promise((res, rej)=>{ const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js'; sc.onload = res; sc.onerror = ()=>{ h2iP = null; rej(new Error('load')); }; document.head.appendChild(sc); }));
@@ -32,7 +32,7 @@
 
   const busy = on=>{ let b = document.getElementById('snapBusy'); if(on){ if(!b){ b = document.createElement('div'); b.id = 'snapBusy'; b.innerHTML = '<span>⏳ กำลังสร้างภาพสรุป…</span>'; document.body.appendChild(b); } } else if(b) b.remove(); };
 
-  async function makeBlob(cfg){
+  async function makeBlob(cfg, kind){
     if(cfg.ensure) await cfg.ensure();
     const title = typeof cfg.title === 'function' ? cfg.title() : cfg.title;
     await Promise.all([loadH2I(), fontCSS()]);
@@ -45,8 +45,22 @@
     if(cfg.skip) root.querySelectorAll(cfg.skip).forEach(n=>{ if(n.style.display !== 'none') hid.push([n, n.style.display]); });
     hid.forEach(([n])=>{ n.style.display = 'none'; });       // ซ่อนส่วนที่ไม่เอา เพื่อให้วัดความสูงได้พอดี
     document.body.classList.add('snapping');
+    const oldW = root.style.width, oldMax = root.style.maxWidth;
     await wait(80);
     try{
+      /* พิมพ์ A4 แนวนอน: ลองความกว้างหลายค่า แล้วเลือกค่าที่สัดส่วนภาพใกล้กระดาษที่สุด (283×196 มม.) */
+      const widths = kind === 'print' ? (typeof cfg.printWidths === 'function' ? cfg.printWidths() : cfg.printWidths) : null;
+      if(widths && widths.length){
+        const TARGET = 283/196; let best = null;
+        for(const w of widths){
+          root.style.maxWidth = 'none'; root.style.width = w + 'px';
+          window.dispatchEvent(new Event('resize')); await wait(cfg.resizeWait || 300);
+          const h = cfg.end().getBoundingClientRect().bottom - root.getBoundingClientRect().top;
+          const d = Math.abs(Math.log(root.offsetWidth / h / TARGET));
+          if(!best || d < best.d) best = {w, d};
+        }
+        root.style.width = best.w + 'px'; window.dispatchEvent(new Event('resize')); await wait(cfg.resizeWait || 300);
+      }
       const top = root.getBoundingClientRect().top, bottom = cfg.end().getBoundingClientRect().bottom;
       const bg = getComputedStyle(document.body).backgroundColor || '#ffffff';
       const pad = cfg.pad || 0;
@@ -55,7 +69,10 @@
         filter: n => !(n.nodeType === 1 && ((n.parentElement === root && n !== hdr && !cfg.keep(n)))) };
       await htmlToImage.toBlob(root, opt);                     // รอบแรก: โหลดฟอนต์/รูป
       const out = await htmlToImage.toBlob(root, opt); out._title = title; return out;
-    } finally { document.body.classList.remove('snapping'); hdr.remove(); hid.forEach(([n, d])=>{ n.style.display = d; }); }
+    } finally {
+      document.body.classList.remove('snapping'); hdr.remove(); hid.forEach(([n, d])=>{ n.style.display = d; });
+      if(root.style.width !== oldW || root.style.maxWidth !== oldMax){ root.style.width = oldW; root.style.maxWidth = oldMax; window.dispatchEvent(new Event('resize')); }
+    }
   }
   const fileName = (cfg, t)=>(((typeof cfg.file === 'function' ? cfg.file() : cfg.file) || 'สรุป') + '_' + thDate()).replace(/[\\/:*?"<>|]+/g,' ').replace(/\s+/g,'_') + '.png';
   const download = (blob, name)=>{ const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u), 8000); };
@@ -80,7 +97,7 @@
       f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
       document.body.appendChild(f);
       const d = f.contentDocument;
-      d.open(); d.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(fileName(cfg).replace(/\.png$/,''))}</title><style>@page{size:A4 portrait;margin:7mm}html,body{margin:0;background:#fff}img{display:block;width:100%;height:auto;max-height:282mm;object-fit:contain;margin:0 auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body><img src="${fr.result}"></body></html>`); d.close();
+      d.open(); d.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(fileName(cfg).replace(/\.png$/,''))}</title><style>@page{size:A4 landscape;margin:7mm}html,body{margin:0;background:#fff}img{display:block;width:auto;height:auto;max-width:100%;max-height:194mm;margin:0 auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body><img src="${fr.result}"></body></html>`); d.close();
       const go = ()=>{ f.contentWindow.focus(); f.contentWindow.print(); };
       const im = d.querySelector('img'); if(im.complete) setTimeout(go, 200); else im.onload = ()=>setTimeout(go, 200);
     };
@@ -91,7 +108,7 @@
     if(btn.disabled) return;
     btn.disabled = true; busy(true);
     try{
-      const blob = await makeBlob(cfg); if(!blob) throw new Error('blob');
+      const blob = await makeBlob(cfg, kind); if(!blob) throw new Error('blob');
       if(kind === 'print'){ printImg(blob, cfg); return; }
       const name = fileName(cfg, blob._title);
       let f = null; try{ f = new File([blob], name, {type:'image/png'}); }catch(_){}

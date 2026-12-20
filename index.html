@@ -3029,7 +3029,7 @@ setInterval(()=>loadData(true), REFRESH_MS);
   dlg.addEventListener('click', e => { if(e.target === dlg) dlg.close(); });
 })();
 </script>
-<script src="snap.js?v=3"></script>
+<script src="snap.js?v=4"></script>
 <script>
 const SNAP_HEAT = ()=>!document.getElementById('panel-heat').hidden;   // อยู่แท็บ Heat Map → บันทึกภาพแผนที่
 SnapDash({ snapBtn:'dashSnap', printBtn:'dashPrint',
@@ -3038,6 +3038,7 @@ SnapDash({ snapBtn:'dashSnap', printBtn:'dashPrint',
   root: ()=>document.querySelector('main'),
   keep: n=>n.classList.contains('kpi-row') || n.id === (SNAP_HEAT() ? 'panel-heat' : 'panel-overview'),
   end:  ()=>SNAP_HEAT() ? document.getElementById('mapCard') : document.getElementById('panel-overview'),
+  printWidths: ()=>SNAP_HEAT() ? null : [1500, 1700, 1900, 2100, 2300],
   skip: '#panel-heat .card-head .cbox-group, #panel-heat .tl-bar, #panel-heat .hot-foot, .leaflet-control-zoom, .leaflet-control-layers',
   ensure: async ()=>{ if(SNAP_HEAT()) return; if(document.getElementById('panel-overview').hidden){ showTab('overview', true); await new Promise(r=>setTimeout(r, 900)); } },
   sub: ()=>{ const ch = [...document.querySelectorAll('#chips .chip')].map(c=>c.textContent.replace(/[✕×]/g,'').trim()).filter(Boolean);
