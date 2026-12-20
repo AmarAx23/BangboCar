@@ -1245,6 +1245,7 @@ a,button,label,summary,[role=button],[data-tab],[data-view]{-webkit-tap-highligh
     </label>
     <button class="btn btn-reset" id="shareLinkBtn" type="button" title="คัดลอกลิงก์หน้าดูอย่างเดียว ไว้แชร์">🔗 คัดลอกลิงก์</button>
     <button class="btn btn-reset" id="dashSnap" type="button" title="บันทึกภาพสรุป (การ์ดตัวเลข + กราฟทั้งหมด) ตามตัวกรองที่เลือก">📸 บันทึกภาพ</button>
+    <button class="btn btn-reset" id="dashDesign" type="button" title="บันทึกภาพแบบดีไซน์ เลือกได้หลายแบบ">🎨 ภาพสวย</button>
     <button class="btn btn-print" id="dashPrint" type="button" title="พิมพ์สรุปลงกระดาษ A4 1 หน้า (หรือบันทึกเป็น PDF)">🖨️ พิมพ์ A4</button>
   </div>
 </nav>
@@ -1947,9 +1948,9 @@ document.getElementById('shareLinkBtn').addEventListener('click', async ()=>{
   const say = m=>{ try{ toast(m); }catch(_){} };
   try{ await navigator.clipboard.writeText(u); say('📋 คัดลอกลิงก์แล้ว (หน้าดูอย่างเดียว) ส่งทาง LINE ได้เลย'); }catch(_){ window.prompt('คัดลอกลิงก์นี้', u); }
 });</script>
-<script src="snap.js?v=4"></script>
+<script src="snap.js?v=5"></script>
 <script>
-SnapDash({ snapBtn:'dashSnap', printBtn:'dashPrint', title:'รายงานสรุปกลุ่มเสี่ยงในพื้นที่', file:'สรุปกลุ่มเสี่ยง', pad:16, printWidths:[1000, 1150, 1300, 1450],
+SnapDash({ snapBtn:'dashSnap', printBtn:'dashPrint', designBtn:'dashDesign', icon:'⚠️', title:'รายงานสรุปกลุ่มเสี่ยงในพื้นที่', file:'สรุปกลุ่มเสี่ยง', pad:16, printWidths:[1000, 1150, 1300, 1450],
   root: ()=>document.getElementById('panelList'),
   keep: n=>n.classList.contains('kpi-row') || n.classList.contains('sz-grid'),
   end:  ()=>document.querySelector('#panelList .sz-grid.two'),

@@ -1011,6 +1011,7 @@ if(!/[?&](from|to)=/.test(location.search) && !location.hash) document.getElemen
     <a class="btn btn-reset" href="redbox.html" style="text-decoration:none">🚨 ตู้แดง</a>
     <button class="btn btn-reset" onclick="loadData(false)">🔄 รีเฟรช</button>
     <button class="btn btn-reset" id="dashSnap" type="button" title="บันทึกภาพสรุปสถิติ (การ์ดตัวเลข + กราฟทั้งหมด) ตามตัวกรองที่เลือก">📸 บันทึกภาพ</button>
+    <button class="btn btn-reset" id="dashDesign" type="button" title="บันทึกภาพแบบดีไซน์ เลือกได้หลายแบบ">🎨 ภาพสวย</button>
     <button class="btn btn-print" id="dashPrint" type="button" title="พิมพ์สรุปสถิติลงกระดาษ A4 1 หน้า (หรือบันทึกเป็น PDF)">🖨️ พิมพ์ A4</button>
   </div>
 </nav>
@@ -3029,17 +3030,18 @@ setInterval(()=>loadData(true), REFRESH_MS);
   dlg.addEventListener('click', e => { if(e.target === dlg) dlg.close(); });
 })();
 </script>
-<script src="snap.js?v=4"></script>
+<script src="snap.js?v=5"></script>
 <script>
+const SNAP_ICON = { toString(){ return SNAP_HEAT() ? '🔥' : '🏍️'; } };
 const SNAP_HEAT = ()=>!document.getElementById('panel-heat').hidden;   // อยู่แท็บ Heat Map → บันทึกภาพแผนที่
-SnapDash({ snapBtn:'dashSnap', printBtn:'dashPrint',
+SnapDash({ snapBtn:'dashSnap', printBtn:'dashPrint', designBtn:'dashDesign', icon:SNAP_ICON,
   title: ()=>SNAP_HEAT() ? 'แผนที่ความหนาแน่นจุดเกิดเหตุรถจักรยานยนต์หาย' : 'รายงานสถิติรถจักรยานยนต์หาย',
   file:  ()=>SNAP_HEAT() ? 'แผนที่รถจักรยานยนต์หาย' : 'สรุปรถจักรยานยนต์หาย',
   root: ()=>document.querySelector('main'),
   keep: n=>n.classList.contains('kpi-row') || n.id === (SNAP_HEAT() ? 'panel-heat' : 'panel-overview'),
   end:  ()=>SNAP_HEAT() ? document.getElementById('mapCard') : document.getElementById('panel-overview'),
   printWidths: ()=>SNAP_HEAT() ? null : [1500, 1700, 1900, 2100, 2300],
-  skip: '#panel-heat .card-head .cbox-group, #panel-heat .tl-bar, #panel-heat .hot-foot, .leaflet-control-zoom, .leaflet-control-layers',
+  skip: '#panel-heat > .chart-row ~ *, #panel-heat .card-head .cbox-group, #panel-heat .tl-bar, #panel-heat .hot-foot, .leaflet-control-zoom, .leaflet-control-layers',
   ensure: async ()=>{ if(SNAP_HEAT()) return; if(document.getElementById('panel-overview').hidden){ showTab('overview', true); await new Promise(r=>setTimeout(r, 900)); } },
   sub: ()=>{ const ch = [...document.querySelectorAll('#chips .chip')].map(c=>c.textContent.replace(/[✕×]/g,'').trim()).filter(Boolean);
     return `สถานีตำรวจภูธรบางบ่อ · ข้อมูล ณ วันที่ ${new Date().toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'numeric'})}` + (ch.length ? ` · ตัวกรอง: ${ch.join(' · ')}` : ' · ทุกช่วงเวลา'); } });

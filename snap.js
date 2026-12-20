@@ -24,7 +24,7 @@
 .snap-hdr{text-align:center;margin:0 0 16px;padding:4px 0 12px;border-bottom:2px solid #0f172a;font-family:'Prompt',sans-serif;color:#0f172a}
 .snap-hdr h1{font-size:20px;font-weight:700;margin:0 0 4px}.snap-hdr p{font-size:12.5px;color:#475569;margin:0}
 #snapDlg{position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:16px;font-family:'Prompt',sans-serif}
-#snapDlg .bx{background:#fff;border-radius:16px;max-width:520px;width:100%;max-height:92vh;display:flex;flex-direction:column;overflow:hidden}
+#snapDlg .bx{background:#fff;border-radius:16px;max-width:760px;width:100%;max-height:92vh;display:flex;flex-direction:column;overflow:hidden}
 #snapDlg .im{overflow:auto;padding:10px;background:#f1f5f9}#snapDlg img{width:100%;display:block;border-radius:8px}
 #snapDlg .ac{display:flex;gap:8px;padding:12px}#snapDlg button{flex:1;border:0;border-radius:10px;padding:12px;font:600 15px 'Prompt',sans-serif;cursor:pointer}
 #snapDlg .go{background:#06c755;color:#fff}#snapDlg .cl{background:#e2e8f0;color:#0f172a}`;
@@ -32,14 +32,22 @@
 
   const busy = on=>{ let b = document.getElementById('snapBusy'); if(on){ if(!b){ b = document.createElement('div'); b.id = 'snapBusy'; b.innerHTML = '<span>⏳ กำลังสร้างภาพสรุป…</span>'; document.body.appendChild(b); } } else if(b) b.remove(); };
 
-  async function makeBlob(cfg, kind){
+  async function makeBlob(cfg, kind, theme){
     if(cfg.ensure) await cfg.ensure();
     const title = typeof cfg.title === 'function' ? cfg.title() : cfg.title;
     await Promise.all([loadH2I(), fontCSS()]);
     try{ await document.fonts.ready; }catch(_){}
     const root = cfg.root();
-    const hdr = document.createElement('div'); hdr.className = 'snap-hdr';
-    hdr.innerHTML = `<h1>${esc(title)}</h1><p>${esc(cfg.sub ? cfg.sub() : '')}</p>`;
+    const hdr = document.createElement('div'); hdr.className = theme ? 'snap-hdr snap-th' : 'snap-hdr';
+    const subTxt = cfg.sub ? cfg.sub() : '';
+    hdr.innerHTML = theme
+      ? `<div class="sh-badge">${esc(cfg.icon || '📊')}</div><div class="sh-txt"><div class="sh-org">สถานีตำรวจภูธรบางบ่อ · จังหวัดสมุทรปราการ</div><h1>${esc(title)}</h1><p>${esc(subTxt.replace(/^สถานีตำรวจภูธรบางบ่อ · /,''))}</p></div><div class="sh-date"><b>${new Date().getDate()}</b><span>${new Date().toLocaleDateString('th-TH',{month:'short',year:'2-digit'})}</span></div>`
+      : `<h1>${esc(title)}</h1><p>${esc(subTxt)}</p>`;
+    let darkSwap = false;
+    if(theme && typeof setTheme === 'function' && typeof isDark === 'function' && !!theme.dark !== isDark()){
+      darkSwap = true; setTheme(theme.dark ? 'dark' : 'light', false); await wait(700);   // กราฟวาดใหม่ตามโทนสี
+    }
+    if(theme) document.body.classList.add('snap-t-' + theme.id);
     root.insertBefore(hdr, root.firstChild);
     const hid = [...root.children].filter(n=>n !== hdr && !cfg.keep(n) && n.style.display !== 'none').map(n=>[n, n.style.display]);
     if(cfg.skip) root.querySelectorAll(cfg.skip).forEach(n=>{ if(n.style.display !== 'none') hid.push([n, n.style.display]); });
@@ -62,15 +70,21 @@
         root.style.width = best.w + 'px'; window.dispatchEvent(new Event('resize')); await wait(cfg.resizeWait || 300);
       }
       const top = root.getBoundingClientRect().top, bottom = cfg.end().getBoundingClientRect().bottom;
-      const bg = getComputedStyle(document.body).backgroundColor || '#ffffff';
-      const pad = cfg.pad || 0;
+      const bg = theme ? theme.bgc : (getComputedStyle(document.body).backgroundColor || '#ffffff');
+      const pad = theme ? (cfg.pad || 0) + 22 : (cfg.pad || 0);
+      const cs = getComputedStyle(root), P = k=>parseFloat(cs['padding' + k]) || 0;
+      const sty = pad ? { margin: '0', boxSizing: 'content-box', width: (root.offsetWidth - P('Left') - P('Right')) + 'px',
+        padding: `${P('Top') + pad}px ${P('Right') + pad}px ${P('Bottom') + pad}px ${P('Left') + pad}px` } : {};
+      if(theme){ sty.background = theme.bg; sty.borderRadius = '0'; }
       const opt = { pixelRatio: 2, backgroundColor: bg, imagePlaceholder: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', fontEmbedCSS: await fontCSS(), width: root.offsetWidth + pad*2, height: Math.ceil(bottom - top + 6 + pad*2),
-        style: pad ? { padding: pad + 'px', margin: '0', boxSizing: 'content-box' } : undefined,
+        style: (pad || theme) ? sty : undefined,
         filter: n => !(n.nodeType === 1 && ((n.parentElement === root && n !== hdr && !cfg.keep(n)))) };
       await htmlToImage.toBlob(root, opt);                     // รอบแรก: โหลดฟอนต์/รูป
       const out = await htmlToImage.toBlob(root, opt); out._title = title; return out;
     } finally {
       document.body.classList.remove('snapping'); hdr.remove(); hid.forEach(([n, d])=>{ n.style.display = d; });
+      if(theme) document.body.classList.remove('snap-t-' + theme.id);
+      if(darkSwap) setTheme(theme.dark ? 'light' : 'dark', false);
       if(root.style.width !== oldW || root.style.maxWidth !== oldMax){ root.style.width = oldW; root.style.maxWidth = oldMax; window.dispatchEvent(new Event('resize')); }
     }
   }
@@ -104,6 +118,125 @@
     fr.readAsDataURL(blob);
   }
 
+
+  /* ---------- ภาพสวย: แบบดีไซน์ให้เลือก ---------- */
+  const THEMES = [
+    {id:'navy',   name:'ทางการ กรมท่า-ทอง', dark:false, bgc:'#e9eef6', bg:'#e9eef6', sw:['#0b2559','#d4a017','#ffffff']},
+    {id:'ocean',  name:'ฟ้าไล่สี',           dark:false, bgc:'#dbeafe', bg:'linear-gradient(135deg,#dbeafe 0%,#e0e7ff 50%,#fae8ff 100%)', sw:['#3b82f6','#8b5cf6','#f0abfc']},
+    {id:'night',  name:'กลางคืน (Dark)',     dark:true,  bgc:'#070d1a', bg:'radial-gradient(1200px 500px at 10% 0%,#1e3a8a55,transparent),radial-gradient(900px 500px at 100% 100%,#0e749055,transparent),#070d1a', sw:['#070d1a','#22d3ee','#3b82f6']},
+    {id:'line',   name:'LINE เขียว',         dark:false, bgc:'#ecfdf3', bg:'linear-gradient(180deg,#ecfdf3,#f7fef9)', sw:['#06c755','#ecfdf3','#ffffff']},
+    {id:'minimal',name:'มินิมอลขาว',         dark:false, bgc:'#ffffff', bg:'#ffffff', sw:['#ffffff','#111827','#e5e7eb']},
+    {id:'alert',  name:'แดงเตือนภัย',        dark:false, bgc:'#fff7ed', bg:'linear-gradient(180deg,#fff1e6,#fffaf5)', sw:['#b91c1c','#f97316','#fff7ed']},
+    {id:'gold',   name:'พรีเมียมทอง',        dark:true,  bgc:'#0b1020', bg:'linear-gradient(160deg,#0b1020 0%,#1a1640 60%,#0b1020 100%)', sw:['#0b1020','#f5c542','#1a1640']},
+    {id:'pastel', name:'พาสเทลนุ่ม',         dark:false, bgc:'#fdf2f8', bg:'linear-gradient(135deg,#fdf2f8 0%,#eff6ff 55%,#f0fdfa 100%)', sw:['#f9a8d4','#93c5fd','#5eead4']},
+    {id:'sunset', name:'ส้มพระอาทิตย์ตก',    dark:true,  bgc:'#1c1117', bg:'linear-gradient(160deg,#1c1117 0%,#2a1420 55%,#3b1d14 100%)', sw:['#1c1117','#fb923c','#f43f5e']},
+  ];
+  const st2 = document.createElement('style');
+  st2.textContent = `
+.snap-th{display:flex!important;align-items:center;gap:16px;text-align:left;border:0;margin:0 0 18px;padding:18px 22px;border-radius:18px}
+.snap-th .sh-badge{width:58px;height:58px;flex:none;border-radius:16px;display:grid;place-items:center;font-size:30px}
+.snap-th .sh-txt{flex:1;min-width:0}.snap-th .sh-org{font-size:12px;font-weight:600;letter-spacing:.3px;opacity:.85}
+.snap-th h1{font-size:24px;font-weight:700;margin:2px 0 3px;line-height:1.25}.snap-th p{font-size:12.5px;margin:0;opacity:.85;color:inherit}
+.snap-th .sh-date{flex:none;text-align:center;border-radius:14px;padding:8px 14px;line-height:1.1}.snap-th .sh-date b{display:block;font-size:26px}.snap-th .sh-date span{font-size:12px;font-weight:600}
+/* navy */
+.snap-t-navy{--bg:#e9eef6;--surface:#fff;--border:#d6deea;--text-strong:#0b2559}
+.snap-t-navy .snap-th{background:linear-gradient(120deg,#0b2559,#1e3a8a);color:#fff;border-bottom:4px solid #d4a017;box-shadow:0 8px 24px rgba(11,37,89,.25)}
+.snap-t-navy .snap-th .sh-badge{background:#d4a017;color:#0b2559}.snap-t-navy .snap-th .sh-date{background:rgba(255,255,255,.12);color:#fde68a}
+.snap-t-navy .card,.snap-t-navy .kpi{border-top:3px solid #1e3a8a!important;box-shadow:0 4px 14px rgba(11,37,89,.08)!important}
+/* ocean */
+.snap-t-ocean{--surface:rgba(255,255,255,.82);--border:rgba(255,255,255,.9)}
+.snap-t-ocean .snap-th{background:rgba(255,255,255,.7);color:#1e1b4b;box-shadow:0 10px 30px rgba(99,102,241,.18)}
+.snap-t-ocean .snap-th h1{background:linear-gradient(90deg,#2563eb,#7c3aed,#db2777);-webkit-background-clip:text;background-clip:text;color:transparent}
+.snap-t-ocean .snap-th .sh-badge{background:linear-gradient(135deg,#3b82f6,#8b5cf6);color:#fff}.snap-t-ocean .snap-th .sh-date{background:linear-gradient(135deg,#3b82f6,#8b5cf6);color:#fff}
+.snap-t-ocean .card,.snap-t-ocean .kpi{border-radius:18px!important;box-shadow:0 8px 24px rgba(99,102,241,.12)!important}
+/* night */
+.snap-t-night{--surface:rgba(17,26,46,.85);--border:#1f2d4a}
+.snap-t-night .snap-th{background:linear-gradient(120deg,#0f1b33,#10284a);color:#e2e8f0;border:1px solid #1e3a5f;box-shadow:0 0 0 1px rgba(34,211,238,.15),0 10px 30px rgba(0,0,0,.4)}
+.snap-t-night .snap-th h1{color:#fff}.snap-t-night .snap-th .sh-badge{background:#0e7490;box-shadow:0 0 18px rgba(34,211,238,.45)}.snap-t-night .snap-th .sh-date{background:#0b1324;color:#67e8f9;border:1px solid #155e75}
+.snap-t-night .card,.snap-t-night .kpi{box-shadow:0 0 0 1px rgba(59,130,246,.12)!important}
+/* line */
+.snap-t-line{--bg:#ecfdf3;--surface:#fff;--border:#c9f2d9;--text-strong:#064e3b}
+.snap-t-line .snap-th{background:#06c755;color:#fff;box-shadow:0 8px 22px rgba(6,199,85,.3)}
+.snap-t-line .snap-th .sh-badge{background:#fff;color:#06c755}.snap-t-line .snap-th .sh-date{background:#fff;color:#047857}
+.snap-t-line .card,.snap-t-line .kpi{border-radius:16px!important;box-shadow:0 4px 12px rgba(6,199,85,.08)!important}
+/* minimal */
+.snap-t-minimal{--bg:#fff;--surface:#fff;--border:#e5e7eb;--shadow:none}
+.snap-t-minimal .snap-th{background:transparent;color:#111827;border-radius:0;padding:6px 2px 16px;border-bottom:2px solid #111827}
+.snap-t-minimal .snap-th h1{font-size:28px}.snap-t-minimal .snap-th .sh-badge{background:#111827;color:#fff;border-radius:50%}.snap-t-minimal .snap-th .sh-date{border:1.5px solid #111827;color:#111827}
+.snap-t-minimal .card,.snap-t-minimal .kpi{box-shadow:none!important;border:1px solid #e5e7eb!important}
+/* alert */
+.snap-t-alert{--bg:#fff7ed;--surface:#fff;--border:#fed7aa;--text-strong:#7c2d12}
+.snap-t-alert .snap-th{background:repeating-linear-gradient(135deg,rgba(255,255,255,.07) 0 14px,transparent 14px 28px),linear-gradient(120deg,#b91c1c,#ea580c);color:#fff;box-shadow:0 8px 24px rgba(185,28,28,.3)}
+.snap-t-alert .snap-th .sh-badge{background:#fde047;color:#7f1d1d}.snap-t-alert .snap-th .sh-date{background:rgba(0,0,0,.18);color:#fff}
+.snap-t-alert .card,.snap-t-alert .kpi{border-left:4px solid #ea580c!important;box-shadow:0 4px 14px rgba(234,88,12,.08)!important}
+/* gold */
+.snap-t-gold{--surface:#121a33;--border:#2a2f55;--text-strong:#fdf6e3}
+.snap-t-gold .snap-th{background:linear-gradient(120deg,#151b3a,#231d4d);color:#f5e7c0;border:1px solid #b8912f}
+.snap-t-gold .snap-th h1{color:#f5c542}.snap-t-gold .snap-th .sh-badge{background:linear-gradient(135deg,#f5c542,#b8912f);color:#1a1640}.snap-t-gold .snap-th .sh-date{background:#0b1020;color:#f5c542;border:1px solid #b8912f}
+.snap-t-gold .card,.snap-t-gold .kpi{border-top:2px solid #b8912f!important}
+/* pastel */
+.snap-t-pastel{--surface:rgba(255,255,255,.9);--border:#fbe4f0}
+.snap-t-pastel .snap-th{background:#fff;color:#4c1d95;box-shadow:0 10px 30px rgba(236,72,153,.12)}
+.snap-t-pastel .snap-th .sh-badge{background:linear-gradient(135deg,#fbcfe8,#bfdbfe);}.snap-t-pastel .snap-th .sh-date{background:linear-gradient(135deg,#fce7f3,#dbeafe);color:#6d28d9}
+.snap-t-pastel .card,.snap-t-pastel .kpi{border-radius:22px!important;box-shadow:0 8px 22px rgba(147,197,253,.18)!important}
+/* sunset */
+.snap-t-sunset{--surface:rgba(38,20,28,.9);--border:#4a2632;--text-strong:#fff7ed}
+.snap-t-sunset .snap-th{background:linear-gradient(120deg,#f43f5e,#fb923c);color:#fff;box-shadow:0 10px 30px rgba(244,63,94,.3)}
+.snap-t-sunset .snap-th .sh-badge{background:rgba(0,0,0,.2)}.snap-t-sunset .snap-th .sh-date{background:rgba(0,0,0,.22);color:#fff}
+/* picker */
+#snapPick{position:fixed;inset:0;z-index:99998;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:14px;font-family:'Prompt',sans-serif}
+#snapPick .bx{background:#fff;color:#0f172a;border-radius:18px;max-width:760px;width:100%;max-height:92vh;overflow:auto;padding:18px}
+#snapPick h3{font-size:18px;margin:0 0 4px}#snapPick .hint{font-size:13px;color:#64748b;margin:0 0 14px}
+#snapPick .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+#snapPick .tile{border:2px solid #e2e8f0;border-radius:14px;padding:8px;cursor:pointer;background:#fff;text-align:left;font:inherit}
+#snapPick .tile:hover,#snapPick .tile.last{border-color:#2563eb}
+#snapPick .mk{height:84px;border-radius:9px;padding:7px;display:flex;flex-direction:column;gap:5px;overflow:hidden}
+#snapPick .mk i{display:block;height:16px;border-radius:5px}#snapPick .mk u{display:flex;gap:5px;flex:1}#snapPick .mk u s{flex:1;border-radius:5px;text-decoration:none}
+#snapPick .nm{font-size:13.5px;font-weight:600;margin-top:7px}
+#snapPick .x{margin-top:14px;width:100%;border:0;border-radius:10px;padding:11px;background:#e2e8f0;font:600 15px 'Prompt',sans-serif;cursor:pointer}
+#snapDlg .back{background:#e0e7ff;color:#3730a3}`;
+  document.head.appendChild(st2);
+  const LS = 'snap-theme';
+  function pickTheme(cfg, btn){
+    document.getElementById('snapPick')?.remove();
+    let last = ''; try{ last = localStorage.getItem(LS) || ''; }catch(_){}
+    const d = document.createElement('div'); d.id = 'snapPick';
+    const mk = t=>{ const [a,b,c] = t.sw, card = t.dark ? 'rgba(255,255,255,.1)' : '#fff';
+      return `<div class="mk" style="background:${t.bg}"><i style="background:${t.id==='minimal'?'#111827':(t.id==='ocean'||t.id==='pastel')?'#fff':a};${t.id==='navy'?'border-bottom:3px solid '+b:''}"></i><u><s style="background:${card}"></s><s style="background:${card}"></s><s style="background:${card}"></s></u><u><s style="background:linear-gradient(90deg,${b},${c})"></s><s style="background:${card}"></s></u></div>`; };
+    d.innerHTML = `<div class="bx"><h3>🎨 เลือกแบบภาพ</h3><p class="hint">เลือกแบบแล้วระบบจะสร้างภาพให้ดูก่อน · ${PC ? 'บันทึกลงเครื่อง' : 'แชร์เข้า LINE'}ได้จากหน้าตัวอย่าง</p><div class="grid">${THEMES.map(t=>`<button class="tile${t.id===last?' last':''}" type="button" data-id="${t.id}">${mk(t)}<div class="nm">${esc(t.name)}${t.id===last?' · ล่าสุด':''}</div></button>`).join('')}</div><button class="x" type="button">ปิด</button></div>`;
+    d.querySelector('.x').onclick = ()=>d.remove();
+    d.addEventListener('click', e=>{ if(e.target === d) d.remove(); });
+    d.querySelectorAll('.tile').forEach(b=>b.onclick = ()=>{ const t = THEMES.find(x=>x.id === b.dataset.id); try{ localStorage.setItem(LS, t.id); }catch(_){} d.remove(); runTheme(cfg, btn, t); });
+    document.body.appendChild(d);
+  }
+  async function runTheme(cfg, btn, t){
+    if(btn.disabled) return;
+    btn.disabled = true; busy(true);
+    try{
+      const blob = await makeBlob(cfg, 'snap', t); if(!blob) throw new Error('blob');
+      busy(false);
+      const name = fileName(cfg, blob._title).replace(/\.png$/, '_' + t.id + '.png');
+      let f = null; try{ f = new File([blob], name, {type:'image/png'}); }catch(_){}
+      previewDialog(blob, f, name, blob._title, ()=>pickTheme(cfg, btn));
+    }catch(err){ console.error('snap', err); alert('สร้างภาพไม่สำเร็จ ลองใหม่อีกครั้ง'); }
+    finally{ busy(false); btn.disabled = false; }
+  }
+  function previewDialog(blob, file, name, title, back){
+    document.getElementById('snapDlg')?.remove();
+    const canShare = !PC && file && navigator.canShare && navigator.canShare({files:[file]});
+    const u = URL.createObjectURL(blob), d = document.createElement('div'); d.id = 'snapDlg';
+    d.innerHTML = `<div class="bx"><div class="im"><img src="${u}" alt="ภาพสรุป"></div><div class="ac"><button class="back" type="button">↩ แบบอื่น</button><button class="go" type="button">${canShare ? '📤 แชร์เข้า LINE' : '💾 บันทึกภาพ'}</button><button class="cl" type="button">ปิด</button></div></div>`;
+    const close = ()=>{ d.remove(); URL.revokeObjectURL(u); };
+    d.querySelector('.cl').onclick = close;
+    d.querySelector('.back').onclick = ()=>{ close(); back(); };
+    d.addEventListener('click', e=>{ if(e.target === d) close(); });
+    d.querySelector('.go').onclick = async ()=>{
+      if(canShare){ try{ await navigator.share({files:[file], title}); return; }catch(err){ if(err && err.name === 'AbortError') return; } }
+      download(blob, name);
+    };
+    document.body.appendChild(d);
+  }
+
   async function run(cfg, btn, kind){
     if(btn.disabled) return;
     btn.disabled = true; busy(true);
@@ -129,5 +262,7 @@
       sb.addEventListener('click', ()=>run(cfg, sb, 'snap'));
     }
     if(pb) pb.addEventListener('click', ()=>run(cfg, pb, 'print'));
+    const db = cfg.designBtn && document.getElementById(cfg.designBtn);
+    if(db) db.addEventListener('click', ()=>pickTheme(cfg, db));
   };
 })();
