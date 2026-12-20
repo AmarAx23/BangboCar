@@ -1207,6 +1207,8 @@ a,button,label,summary,[role=button],[data-tab],[data-view]{-webkit-tap-highligh
   #panelMap #liMap{height:calc(100dvh - 290px)}
   #rvDlg .bd{max-height:calc(100dvh - 200px)}
 }
+td.rr{white-space:nowrap}.rr-btn{display:block;width:100%;margin:2px 0;border:1px solid var(--border);background:var(--surface2);color:var(--text-2);border-radius:8px;padding:4px 8px;font:600 12px 'Prompt',sans-serif;cursor:pointer;white-space:nowrap}
+.rr-btn:hover{border-color:#1d4ed8;color:#1d4ed8}.rr-btn[data-k="4"]{background:transparent}.rr-btn:disabled{opacity:.6;cursor:wait}
 </style>
 </head>
 <body>
@@ -1569,7 +1571,7 @@ function renderTable(F){
   const pv = !!STAFF;
   $('lockCard').hidden = pv; $('tblCard').hidden = !pv; $('csvBtn').hidden = !pv;
   if(!pv){ $('tbl').innerHTML = ''; $('moreBtn').hidden = true; return; }
-  const head = `<thead><tr><th>วันที่</th><th>ชื่อ - สกุล</th><th>ประเภท / ระดับ</th><th>สถานศึกษา / ที่ทำงาน</th><th>พฤติกรรม / สถานที่</th><th>ติดต่อ</th><th>รูป</th></tr></thead>`;
+  const head = `<thead><tr><th>วันที่</th><th>ชื่อ - สกุล</th><th>ประเภท / ระดับ</th><th>สถานศึกษา / ที่ทำงาน</th><th>พฤติกรรม / สถานที่</th><th>ติดต่อ</th><th>รูป</th><th>รายงาน</th></tr></thead>`;
   const rows = F.slice(0, SHOW).map((r,i)=>{
     const s = STAFF[r.row] || {};
     return `<tr style="--d:${Math.min(i,14)*35}ms"><td class="d">${dLabel(r.date)}${s.time?`<small>${esc(s.time.slice(0,5))} น.</small>`:''}</td>`
@@ -1579,9 +1581,10 @@ function renderTable(F){
       + `<td>${esc(s.behave||'–')}<small>${s.place && s.place!=='-'?`📍 ${esc(s.place)}`:''}${r.weapon?` · ⚠️ ${esc(s.weapon)}`:''}</small></td>`
       + `<td>${s.phone?`<a class="fl" href="tel:${esc(s.phone)}">${esc(fmtPhone(s.phone))}</a>`:'–'}<small>${esc(maskId(s.idno))}</small><small>${esc(s.addr||'')}</small></td>`
       + `<td>${s.files && s.files.length?`<button class="ph-btn" type="button" data-row="${r.row}">📷 ${s.files.length>1?s.files.length+' รูป':'ดู'}</button>`:'–'}</td>`
+      + `<td class="rr"><button class="rr-btn" type="button" data-row="${r.row}" data-k="1" title="รายงานบุคคล A4 แบบ 1 (ทางการ กรมท่า) · บันทึกเป็น PDF ได้">📄 แบบ 1</button><button class="rr-btn" type="button" data-row="${r.row}" data-k="4" title="รายงานบุคคล A4 แบบ 4 (แบบฟอร์มตาราง ขาวดำ) · บันทึกเป็น PDF ได้">📄 แบบ 4</button></td>`
       + `</tr>`;
   }).join('');
-  $('tbl').innerHTML = head + `<tbody>${rows || `<tr><td colspan="7" class="sz-empty">ไม่พบรายการตามตัวกรอง</td></tr>`}</tbody>`;
+  $('tbl').innerHTML = head + `<tbody>${rows || `<tr><td colspan="8" class="sz-empty">ไม่พบรายการตามตัวกรอง</td></tr>`}</tbody>`;
   $('tblTitle').textContent = `รายชื่อกลุ่มเสี่ยง · ${fmt(F.length)} คน · 🔓 เจ้าหน้าที่`;
   $('moreBtn').hidden = F.length <= SHOW;
   $('moreBtn').textContent = `แสดงเพิ่ม (อีก ${fmt(F.length-SHOW)} รายการ) ▾`;
@@ -1637,7 +1640,7 @@ async function showPhotos(rowNo){
 }
 $('phClose').addEventListener('click', ()=>$('phDlg').close());
 $('phDlg').addEventListener('click', e=>{ if(e.target===$('phDlg')) $('phDlg').close(); });
-$('tbl').addEventListener('click', e=>{ const b = e.target.closest('.ph-btn'); if(b) showPhotos(+b.dataset.row); });
+$('tbl').addEventListener('click', e=>{ const b = e.target.closest('.ph-btn'); if(b) showPhotos(+b.dataset.row); const k = e.target.closest('.rr-btn'); if(k && window.riskReport) riskReport(+k.dataset.row, +k.dataset.k, k); });
 $('csvBtn').addEventListener('click', ()=>{
   if(!STAFF) return;
   const F = filtered();
@@ -1940,6 +1943,7 @@ async function load(quiet, pre){
 </script>
 <script>/* สลับแท็บ: เนื้อหาจางเข้า */document.addEventListener('click',e=>{ if(e.target.closest('[data-view]')) document.documentElement.classList.add('tabbed'); },true);</script>
 <script src="snap.js?v=6"></script>
+<script src="risk-report.js?v=1"></script>
 <script>
 SnapDash({ snapBtn:'dashSnap', printBtn:'dashPrint', designBtn:'dashDesign', icon:'⚠️', title:'รายงานสรุปกลุ่มเสี่ยงในพื้นที่', file:'สรุปกลุ่มเสี่ยง', pad:16, printWidths:[1000, 1150, 1300, 1450],
   root: ()=>document.getElementById('panelList'),
