@@ -34,13 +34,15 @@
 
   async function makeBlob(cfg){
     if(cfg.ensure) await cfg.ensure();
+    const title = typeof cfg.title === 'function' ? cfg.title() : cfg.title;
     await Promise.all([loadH2I(), fontCSS()]);
     try{ await document.fonts.ready; }catch(_){}
     const root = cfg.root();
     const hdr = document.createElement('div'); hdr.className = 'snap-hdr';
-    hdr.innerHTML = `<h1>${esc(cfg.title)}</h1><p>${esc(cfg.sub ? cfg.sub() : '')}</p>`;
+    hdr.innerHTML = `<h1>${esc(title)}</h1><p>${esc(cfg.sub ? cfg.sub() : '')}</p>`;
     root.insertBefore(hdr, root.firstChild);
     const hid = [...root.children].filter(n=>n !== hdr && !cfg.keep(n) && n.style.display !== 'none').map(n=>[n, n.style.display]);
+    if(cfg.skip) root.querySelectorAll(cfg.skip).forEach(n=>{ if(n.style.display !== 'none') hid.push([n, n.style.display]); });
     hid.forEach(([n])=>{ n.style.display = 'none'; });       // ซ่อนส่วนที่ไม่เอา เพื่อให้วัดความสูงได้พอดี
     document.body.classList.add('snapping');
     await wait(80);
@@ -48,14 +50,14 @@
       const top = root.getBoundingClientRect().top, bottom = cfg.end().getBoundingClientRect().bottom;
       const bg = getComputedStyle(document.body).backgroundColor || '#ffffff';
       const pad = cfg.pad || 0;
-      const opt = { pixelRatio: 2, backgroundColor: bg, fontEmbedCSS: await fontCSS(), width: root.offsetWidth + pad*2, height: Math.ceil(bottom - top + 6 + pad*2),
+      const opt = { pixelRatio: 2, backgroundColor: bg, imagePlaceholder: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', fontEmbedCSS: await fontCSS(), width: root.offsetWidth + pad*2, height: Math.ceil(bottom - top + 6 + pad*2),
         style: pad ? { padding: pad + 'px', margin: '0', boxSizing: 'content-box' } : undefined,
-        filter: n => !(n.parentElement === root && n.nodeType === 1 && n !== hdr && !cfg.keep(n)) };
+        filter: n => !(n.nodeType === 1 && ((n.parentElement === root && n !== hdr && !cfg.keep(n)))) };
       await htmlToImage.toBlob(root, opt);                     // รอบแรก: โหลดฟอนต์/รูป
-      return await htmlToImage.toBlob(root, opt);
+      const out = await htmlToImage.toBlob(root, opt); out._title = title; return out;
     } finally { document.body.classList.remove('snapping'); hdr.remove(); hid.forEach(([n, d])=>{ n.style.display = d; }); }
   }
-  const fileName = cfg=>((cfg.file || 'สรุป') + '_' + thDate()).replace(/[\\/:*?"<>|]+/g,' ').replace(/\s+/g,'_') + '.png';
+  const fileName = (cfg, t)=>(((typeof cfg.file === 'function' ? cfg.file() : cfg.file) || 'สรุป') + '_' + thDate()).replace(/[\\/:*?"<>|]+/g,' ').replace(/\s+/g,'_') + '.png';
   const download = (blob, name)=>{ const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u), 8000); };
 
   /* มือถือบางรุ่น (โดยเฉพาะ iPhone) ไม่ยอมเปิดหน้าแชร์หลังรอสร้างภาพนาน → แสดงภาพพร้อมปุ่มแชร์ให้กดอีกครั้ง */
@@ -91,11 +93,11 @@
     try{
       const blob = await makeBlob(cfg); if(!blob) throw new Error('blob');
       if(kind === 'print'){ printImg(blob, cfg); return; }
-      const name = fileName(cfg);
+      const name = fileName(cfg, blob._title);
       let f = null; try{ f = new File([blob], name, {type:'image/png'}); }catch(_){}
       if(!PC && f && navigator.canShare && navigator.canShare({files:[f]})){
-        try{ await navigator.share({files:[f], title: cfg.title}); }
-        catch(err){ if(!err || err.name !== 'AbortError'){ busy(false); shareDialog(f, blob, cfg.title); } }
+        try{ await navigator.share({files:[f], title: blob._title}); }
+        catch(err){ if(!err || err.name !== 'AbortError'){ busy(false); shareDialog(f, blob, blob._title); } }
         return;
       }
       download(blob, name);
