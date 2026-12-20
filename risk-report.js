@@ -10,6 +10,7 @@
   const dShort = d=>{ if(!d) return ''; const [y,m,dd] = d.split('-').map(Number); return `${dd} ${TH_MS[m-1]} ${String(y+543).slice(-2)}`; };
   const fmtId = s=>{ s = String(s||''); const d = s.replace(/\D/g,''); return d.length === 13 ? `${d[0]}-${d.slice(1,5)}-${d.slice(5,10)}-${d.slice(10,12)}-${d[12]}` : s; };
   const fmtTel = p=>{ p = String(p||'').replace(/\D/g,''); if(p.length === 9 && p[0] !== '0') p = '0' + p; return p.length === 10 ? `${p.slice(0,3)}-${p.slice(3,6)}-${p.slice(6)}` : String(p||''); };
+  const fmtTime = t=>{ const m = String(t||'').match(/(\d{1,2})[:.](\d{2})/); return m ? `${m[1].padStart(2,'0')}.${m[2]} น.` : ''; };
   const lvKey = t=>/แดง/.test(t||'') ? 'r' : /เหลือง/.test(t||'') ? 'y' : /เขียว/.test(t||'') ? 'g' : 'n';
   const LVC = {r:'#dc2626', y:'#f59e0b', g:'#16a34a', n:'#94a3b8'};
   const LVN = {r:'สีแดง', y:'สีเหลือง', g:'สีเขียว', n:'ไม่ระบุ'};
@@ -140,7 +141,7 @@ ${more.length ? `<div class="st">ส่วนที่ 5 รูปถ่าย�
     const ws = hist.filter(h=>v((STAFF[h.row]||{}).weapon) || h.weapon).length;
     const rows = hist.slice(0, 6).map(h=>{ const t = STAFF[h.row] || {}; return { cur: h.row === r.row, date: dShort(h.date), type: v(h.type) || '–', lk: lvKey(h.level), lv: v(h.level) || 'ไม่ระบุ', place: v(t.place) || '–', behave: v(t.behave) || '–', weapon: v(t.weapon) || '–' }; });
     const age = r.age != null && r.age !== '' ? r.age + ' ปี' : '';
-    return { no: 'RISK-' + String(r.row).padStart(4, '0'), dateL: dLong(r.date), time: v(s.time) ? s.time.slice(0,5).replace(':','.') + ' น.' : '', printed: now(),
+    return { no: 'RISK-' + String(r.row).padStart(4, '0'), dateL: dLong(r.date), time: fmtTime(s.time), printed: now(),
       name: v(s.name), nick: v(s.nick), idno: /ไม่ทราบ/.test(s.idno||'') ? 'ไม่ทราบ' : fmtId(v(s.idno)), age, phone: fmtTel(v(s.phone)), addr: v(s.addr),
       edu: v(r.edu), work: v(s.work), type: v(r.type), lk: lvKey(r.level), place: v(s.place), behave: v(s.behave), weapon: v(s.weapon),
       hist, rows, byId: id13, wCount: ws, first: dLong(hist[hist.length-1].date), last: dLong(hist[0].date), ph,
