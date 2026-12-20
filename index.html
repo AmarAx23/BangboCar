@@ -3030,7 +3030,7 @@ setInterval(()=>loadData(true), REFRESH_MS);
   dlg.addEventListener('click', e => { if(e.target === dlg) dlg.close(); });
 })();
 </script>
-<script src="snap.js?v=5"></script>
+<script src="snap.js?v=6"></script>
 <script>
 const SNAP_ICON = { toString(){ return SNAP_HEAT() ? '🔥' : '🏍️'; } };
 const SNAP_HEAT = ()=>!document.getElementById('panel-heat').hidden;   // อยู่แท็บ Heat Map → บันทึกภาพแผนที่
@@ -3043,8 +3043,14 @@ SnapDash({ snapBtn:'dashSnap', printBtn:'dashPrint', designBtn:'dashDesign', ico
   printWidths: ()=>SNAP_HEAT() ? null : [1500, 1700, 1900, 2100, 2300],
   skip: '#panel-heat > .chart-row ~ *, #panel-heat .card-head .cbox-group, #panel-heat .tl-bar, #panel-heat .hot-foot, .leaflet-control-zoom, .leaflet-control-layers',
   ensure: async ()=>{ if(SNAP_HEAT()) return; if(document.getElementById('panel-overview').hidden){ showTab('overview', true); await new Promise(r=>setTimeout(r, 900)); } },
+  range: ()=>{ const a = document.getElementById('fromMonth'), b = document.getElementById('toMonth'), tx = s=>s && s.selectedIndex >= 0 ? s.options[s.selectedIndex].text.trim() : '';
+    return tx(a) && tx(b) ? (tx(a) === tx(b) ? tx(a) : `${tx(a)} – ${tx(b)}`) : ''; },
   sub: ()=>{ const ch = [...document.querySelectorAll('#chips .chip')].map(c=>c.textContent.replace(/[✕×]/g,'').trim()).filter(Boolean);
-    return `สถานีตำรวจภูธรบางบ่อ · ข้อมูล ณ วันที่ ${new Date().toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'numeric'})}` + (ch.length ? ` · ตัวกรอง: ${ch.join(' · ')}` : ' · ทุกช่วงเวลา'); } });
+    const sel = [['tambonFilter',''],['zoneFilter',''],['dowFilter','']].map(([id])=>document.getElementById(id)).filter(s=>s && s.value).map(s=>s.options[s.selectedIndex].text.trim());
+    const all = [...new Set([...sel, ...ch])];
+    const a = document.getElementById('fromMonth'), b = document.getElementById('toMonth'), tx = s=>s && s.selectedIndex >= 0 ? s.options[s.selectedIndex].text.trim() : '';
+    const rg = tx(a) && tx(b) ? ` · ช่วง ${tx(a) === tx(b) ? tx(a) : tx(a) + ' – ' + tx(b)}` : '';
+    return `สถานีตำรวจภูธรบางบ่อ · ข้อมูล ณ วันที่ ${new Date().toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'numeric'})}${rg}` + (all.length ? ` · ตัวกรอง: ${all.join(' · ')}` : ''); } });
 </script>
 </body>
 </html>

@@ -1948,15 +1948,17 @@ document.getElementById('shareLinkBtn').addEventListener('click', async ()=>{
   const say = m=>{ try{ toast(m); }catch(_){} };
   try{ await navigator.clipboard.writeText(u); say('📋 คัดลอกลิงก์แล้ว (หน้าดูอย่างเดียว) ส่งทาง LINE ได้เลย'); }catch(_){ window.prompt('คัดลอกลิงก์นี้', u); }
 });</script>
-<script src="snap.js?v=5"></script>
+<script src="snap.js?v=6"></script>
 <script>
 SnapDash({ snapBtn:'dashSnap', printBtn:'dashPrint', designBtn:'dashDesign', icon:'⚠️', title:'รายงานสรุปกลุ่มเสี่ยงในพื้นที่', file:'สรุปกลุ่มเสี่ยง', pad:16, printWidths:[1000, 1150, 1300, 1450],
   root: ()=>document.getElementById('panelList'),
   keep: n=>n.classList.contains('kpi-row') || n.classList.contains('sz-grid'),
   end:  ()=>document.querySelector('#panelList .sz-grid.two'),
   ensure: async ()=>{ if(document.getElementById('panelList').hidden){ showView('list', true); await new Promise(r=>setTimeout(r, 600)); } },
-  sub: ()=>{ const f = ['fMonth','fType','fLevel'].map(id=>document.getElementById(id)).filter(s=>s && s.value).map(s=>s.options[s.selectedIndex].text.replace(/^[^\u0E00-\u0E7Fa-zA-Z0-9]+/,'').trim());
-    return `สถานีตำรวจภูธรบางบ่อ · ข้อมูล ณ วันที่ ${new Date().toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'numeric'})}` + (f.length ? ` · ตัวกรอง: ${f.join(' · ')}` : ' · ทุกช่วงเวลา'); } });
+  range: ()=>{ const s = document.getElementById('kAllSub'); return s ? s.textContent.trim() : ''; },
+  sub: ()=>{ const f = ['fType','fLevel'].map(id=>document.getElementById(id)).filter(s=>s && s.value).map(s=>s.options[s.selectedIndex].text.replace(/^[^\u0E00-\u0E7Fa-zA-Z0-9]+/,'').trim());
+    const r = document.getElementById('kAllSub'), rg = r && r.textContent.trim() ? ` · ช่วง ${r.textContent.trim()}` : '';
+    return `สถานีตำรวจภูธรบางบ่อ · ข้อมูล ณ วันที่ ${new Date().toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'numeric'})}${rg}` + (f.length ? ` · ตัวกรอง: ${f.join(' · ')}` : ''); } });
 </script>
 </body>
 </html>

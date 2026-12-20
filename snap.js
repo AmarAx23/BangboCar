@@ -40,8 +40,9 @@
     const root = cfg.root();
     const hdr = document.createElement('div'); hdr.className = theme ? 'snap-hdr snap-th' : 'snap-hdr';
     const subTxt = cfg.sub ? cfg.sub() : '';
+    const rangeTxt = cfg.range ? cfg.range() : '';
     hdr.innerHTML = theme
-      ? `<div class="sh-badge">${esc(cfg.icon || '📊')}</div><div class="sh-txt"><div class="sh-org">สถานีตำรวจภูธรบางบ่อ · จังหวัดสมุทรปราการ</div><h1>${esc(title)}</h1><p>${esc(subTxt.replace(/^สถานีตำรวจภูธรบางบ่อ · /,''))}</p></div><div class="sh-date"><b>${new Date().getDate()}</b><span>${new Date().toLocaleDateString('th-TH',{month:'short',year:'2-digit'})}</span></div>`
+      ? `<div class="sh-badge">${theme.logo ? '<img src="logo.webp" alt="">' : esc(cfg.icon || '📊')}</div><div class="sh-txt"><div class="sh-org">สถานีตำรวจภูธรบางบ่อ · อำเภอบางบ่อ · จังหวัดสมุทรปราการ</div><h1>${esc(title)}</h1>${rangeTxt ? `<div class="sh-range">📅 ช่วงข้อมูล ${esc(rangeTxt)}</div>` : ''}<p>${esc(subTxt.replace(/^สถานีตำรวจภูธรบางบ่อ · /,'').replace(/ · ช่วง [^·]*/,''))}</p></div><div class="sh-date"><small>ข้อมูล ณ</small><b>${new Date().getDate()}</b><span>${new Date().toLocaleDateString('th-TH',{month:'short',year:'2-digit'})}</span></div>`
       : `<h1>${esc(title)}</h1><p>${esc(subTxt)}</p>`;
     let darkSwap = false;
     if(theme && typeof setTheme === 'function' && typeof isDark === 'function' && !!theme.dark !== isDark()){
@@ -121,6 +122,11 @@
 
   /* ---------- ภาพสวย: แบบดีไซน์ให้เลือก ---------- */
   const THEMES = [
+    {id:'doc',    name:'ราชการ เอกสารขาว-กรมท่า', off:true, logo:true, dark:false, bgc:'#ffffff', bg:'#ffffff', sw:['#ffffff','#0b2559','#0b2559']},
+    {id:'police', name:'ราชการ ตำรวจ น้ำตาล-ทอง', off:true, logo:true, dark:false, bgc:'#f6f1e8', bg:'#f6f1e8', sw:['#4a2c12','#c9a227','#f6f1e8']},
+    {id:'flag',   name:'ราชการ แถบไตรรงค์',      off:true, logo:true, dark:false, bgc:'#ffffff', bg:'#ffffff', sw:['#a51931','#2d2a4a','#ffffff']},
+    {id:'navyoff',name:'ราชการ กรมท่าเต็มหัว',    off:true, logo:true, dark:false, bgc:'#eef2f8', bg:'#eef2f8', sw:['#0b2559','#c9a227','#ffffff']},
+    {id:'mono',   name:'ราชการ ขาวดำ ประหยัดหมึก', off:true, logo:true, dark:false, bgc:'#ffffff', bg:'#ffffff', sw:['#ffffff','#111111','#d4d4d4']},
     {id:'navy',   name:'ทางการ กรมท่า-ทอง', dark:false, bgc:'#e9eef6', bg:'#e9eef6', sw:['#0b2559','#d4a017','#ffffff']},
     {id:'ocean',  name:'ฟ้าไล่สี',           dark:false, bgc:'#dbeafe', bg:'linear-gradient(135deg,#dbeafe 0%,#e0e7ff 50%,#fae8ff 100%)', sw:['#3b82f6','#8b5cf6','#f0abfc']},
     {id:'night',  name:'กลางคืน (Dark)',     dark:true,  bgc:'#070d1a', bg:'radial-gradient(1200px 500px at 10% 0%,#1e3a8a55,transparent),radial-gradient(900px 500px at 100% 100%,#0e749055,transparent),#070d1a', sw:['#070d1a','#22d3ee','#3b82f6']},
@@ -137,7 +143,9 @@
 .snap-th .sh-badge{width:58px;height:58px;flex:none;border-radius:16px;display:grid;place-items:center;font-size:30px}
 .snap-th .sh-txt{flex:1;min-width:0}.snap-th .sh-org{font-size:12px;font-weight:600;letter-spacing:.3px;opacity:.85}
 .snap-th h1{font-size:24px;font-weight:700;margin:2px 0 3px;line-height:1.25}.snap-th p{font-size:12.5px;margin:0;opacity:.85;color:inherit}
-.snap-th .sh-date{flex:none;text-align:center;border-radius:14px;padding:8px 14px;line-height:1.1}.snap-th .sh-date b{display:block;font-size:26px}.snap-th .sh-date span{font-size:12px;font-weight:600}
+.snap-th .sh-date{flex:none;text-align:center;border-radius:14px;padding:8px 14px;line-height:1.1}.snap-th .sh-date b{display:block;font-size:26px}.snap-th .sh-date small{display:block;font-size:10px;font-weight:600;opacity:.8;margin-bottom:2px}
+.snap-th .sh-range{display:inline-block;font-size:13.5px;font-weight:600;padding:3px 12px;border-radius:99px;margin:2px 0 5px;background:rgba(127,127,127,.16)}
+.snap-th .sh-badge img{width:48px;height:56px;object-fit:contain}.snap-th .sh-date span{font-size:12px;font-weight:600}
 /* navy */
 .snap-t-navy{--bg:#e9eef6;--surface:#fff;--border:#d6deea;--text-strong:#0b2559}
 .snap-t-navy .snap-th{background:linear-gradient(120deg,#0b2559,#1e3a8a);color:#fff;border-bottom:4px solid #d4a017;box-shadow:0 8px 24px rgba(11,37,89,.25)}
@@ -183,6 +191,34 @@
 .snap-t-sunset{--surface:rgba(38,20,28,.9);--border:#4a2632;--text-strong:#fff7ed}
 .snap-t-sunset .snap-th{background:linear-gradient(120deg,#f43f5e,#fb923c);color:#fff;box-shadow:0 10px 30px rgba(244,63,94,.3)}
 .snap-t-sunset .snap-th .sh-badge{background:rgba(0,0,0,.2)}.snap-t-sunset .snap-th .sh-date{background:rgba(0,0,0,.22);color:#fff}
+
+/* ===== ราชการ ===== */
+.snap-t-doc{--bg:#fff;--surface:#fff;--border:#cfd8e6;--text-strong:#0b2559;--shadow:none}
+.snap-t-doc .snap-th{background:#fff;color:#0b2559;border-radius:0;padding:10px 4px 16px;border-bottom:4px double #0b2559}
+.snap-t-doc .snap-th .sh-date{border:1.5px solid #0b2559;color:#0b2559}.snap-t-doc .snap-th .sh-range{background:#e8eef8;color:#0b2559}
+.snap-t-doc .card,.snap-t-doc .kpi{box-shadow:none!important;border:1px solid #cfd8e6!important;border-radius:8px!important}
+.snap-t-doc .card-title,.snap-t-doc .kpi-lbl{color:#0b2559!important}
+.snap-t-police{--bg:#f6f1e8;--surface:#fff;--border:#e4d6bf;--text-strong:#3b230d}
+.snap-t-police .snap-th{background:linear-gradient(120deg,#3b230d,#6b4218);color:#fbf3df;border-bottom:4px solid #c9a227;box-shadow:0 8px 22px rgba(59,35,13,.25)}
+.snap-t-police .snap-th h1{color:#fff}.snap-t-police .snap-th .sh-badge{background:#fbf3df}.snap-t-police .snap-th .sh-date{background:#c9a227;color:#3b230d}.snap-t-police .snap-th .sh-range{background:rgba(201,162,39,.25);color:#fde68a}
+.snap-t-police .card,.snap-t-police .kpi{border-top:3px solid #6b4218!important;box-shadow:0 3px 10px rgba(59,35,13,.07)!important;border-radius:10px!important}
+.snap-t-police .card-title{color:#5a3714!important}
+.snap-t-flag{--bg:#fff;--surface:#fff;--border:#dfe3ea;--text-strong:#1f1d3a;--shadow:none}
+.snap-t-flag .snap-th{background:linear-gradient(#a51931 0 5px,#fff 5px 8px,#2d2a4a 8px 16px,#fff 16px 19px,#a51931 19px 24px,#fff 24px);color:#1f1d3a;border-radius:0;padding:38px 6px 16px;border-bottom:2px solid #2d2a4a}
+.snap-t-flag .snap-th .sh-date{border:1.5px solid #2d2a4a;color:#2d2a4a}.snap-t-flag .snap-th .sh-range{background:#f1eff8;color:#2d2a4a}
+.snap-t-flag .card,.snap-t-flag .kpi{box-shadow:none!important;border:1px solid #dfe3ea!important;border-radius:8px!important}
+.snap-t-flag .card-title{color:#2d2a4a!important}
+.snap-t-navyoff{--bg:#eef2f8;--surface:#fff;--border:#d3dbe8;--text-strong:#0b2559}
+.snap-t-navyoff .snap-th{background:#0b2559;color:#fff;border-radius:6px;border-bottom:5px solid #c9a227;padding:20px 24px}
+.snap-t-navyoff .snap-th .sh-badge{background:#fff;border-radius:50%;width:64px;height:64px}.snap-t-navyoff .snap-th .sh-date{background:#c9a227;color:#0b2559;border-radius:6px}.snap-t-navyoff .snap-th .sh-range{background:rgba(255,255,255,.14);color:#fde68a}
+.snap-t-navyoff .card,.snap-t-navyoff .kpi{border-radius:6px!important;box-shadow:0 2px 6px rgba(11,37,89,.08)!important;border-left:4px solid #0b2559!important}
+.snap-t-navyoff .card-title{color:#0b2559!important}
+.snap-t-mono{--bg:#fff;--surface:#fff;--border:#bdbdbd;--text-strong:#000;--text:#111;--muted:#444;--faint:#666;--shadow:none}
+.snap-t-mono .snap-th{background:#fff;color:#000;border-radius:0;padding:8px 2px 14px;border-bottom:2px solid #000}
+.snap-t-mono .snap-th .sh-badge img{filter:grayscale(1)}.snap-t-mono .snap-th .sh-date{border:1.5px solid #000;color:#000}.snap-t-mono .snap-th .sh-range{background:#eee;color:#000}
+.snap-t-mono .card,.snap-t-mono .kpi{box-shadow:none!important;border:1px solid #bdbdbd!important;border-radius:4px!important;filter:grayscale(1)}
+#snapPick .grp{font-size:13px;font-weight:700;color:#334155;margin:4px 0 8px}#snapPick .grp+.grid{margin-bottom:14px}
+#snapPick .mk img{width:18px;height:20px;object-fit:contain;vertical-align:middle}
 /* picker */
 #snapPick{position:fixed;inset:0;z-index:99998;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:14px;font-family:'Prompt',sans-serif}
 #snapPick .bx{background:#fff;color:#0f172a;border-radius:18px;max-width:760px;width:100%;max-height:92vh;overflow:auto;padding:18px}
@@ -202,8 +238,10 @@
     let last = ''; try{ last = localStorage.getItem(LS) || ''; }catch(_){}
     const d = document.createElement('div'); d.id = 'snapPick';
     const mk = t=>{ const [a,b,c] = t.sw, card = t.dark ? 'rgba(255,255,255,.1)' : '#fff';
-      return `<div class="mk" style="background:${t.bg}"><i style="background:${t.id==='minimal'?'#111827':(t.id==='ocean'||t.id==='pastel')?'#fff':a};${t.id==='navy'?'border-bottom:3px solid '+b:''}"></i><u><s style="background:${card}"></s><s style="background:${card}"></s><s style="background:${card}"></s></u><u><s style="background:linear-gradient(90deg,${b},${c})"></s><s style="background:${card}"></s></u></div>`; };
-    d.innerHTML = `<div class="bx"><h3>🎨 เลือกแบบภาพ</h3><p class="hint">เลือกแบบแล้วระบบจะสร้างภาพให้ดูก่อน · ${PC ? 'บันทึกลงเครื่อง' : 'แชร์เข้า LINE'}ได้จากหน้าตัวอย่าง</p><div class="grid">${THEMES.map(t=>`<button class="tile${t.id===last?' last':''}" type="button" data-id="${t.id}">${mk(t)}<div class="nm">${esc(t.name)}${t.id===last?' · ล่าสุด':''}</div></button>`).join('')}</div><button class="x" type="button">ปิด</button></div>`;
+      const hb = t.id==='flag' ? 'linear-gradient(#a51931 0 3px,#fff 3px 5px,#2d2a4a 5px 10px,#fff 10px 12px,#a51931 12px 15px,#fff 15px)' : (t.id==='doc'||t.id==='mono') ? '#fff' : t.id==='minimal' ? '#111827' : (t.id==='ocean'||t.id==='pastel') ? '#fff' : a;
+      const hx = (t.id==='doc'||t.id==='mono') ? `border-bottom:3px double ${b};border-radius:0` : (t.id==='navy'||t.id==='navyoff'||t.id==='police') ? 'border-bottom:3px solid ' + b : '';
+      return `<div class="mk" style="background:${t.bg};${t.off?'border:1px solid #e2e8f0':''}"><i style="background:${hb};${hx};height:${t.off?22:16}px"></i><u><s style="background:${card}"></s><s style="background:${card}"></s><s style="background:${card}"></s></u><u><s style="background:linear-gradient(90deg,${b},${c})"></s><s style="background:${card}"></s></u></div>`; };
+    d.innerHTML = `<div class="bx"><h3>🎨 เลือกแบบภาพ</h3><p class="hint">เลือกแบบแล้วระบบจะสร้างภาพให้ดูก่อน · ${PC ? 'บันทึกลงเครื่อง' : 'แชร์เข้า LINE'}ได้จากหน้าตัวอย่าง</p>${[['🏛️ แบบทางการ', THEMES.filter(t=>t.off)], ['🎨 แบบสีสัน', THEMES.filter(t=>!t.off)]].map(([g, list])=>`<div class="grp">${g}</div><div class="grid">${list.map(t=>`<button class="tile${t.id===last?' last':''}" type="button" data-id="${t.id}">${mk(t)}<div class="nm">${esc(t.name)}${t.id===last?' · ล่าสุด':''}</div></button>`).join('')}</div>`).join('')}<button class="x" type="button">ปิด</button></div>`;
     d.querySelector('.x').onclick = ()=>d.remove();
     d.addEventListener('click', e=>{ if(e.target === d) d.remove(); });
     d.querySelectorAll('.tile').forEach(b=>b.onclick = ()=>{ const t = THEMES.find(x=>x.id === b.dataset.id); try{ localStorage.setItem(LS, t.id); }catch(_){} d.remove(); runTheme(cfg, btn, t); });
