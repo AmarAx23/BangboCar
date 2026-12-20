@@ -1208,7 +1208,10 @@ a,button,label,summary,[role=button],[data-tab],[data-view]{-webkit-tap-highligh
   #rvDlg .bd{max-height:calc(100dvh - 200px)}
 }
 td.rr{white-space:nowrap}.rr-btn{display:block;width:100%;margin:2px 0;border:1px solid var(--border);background:var(--surface2);color:var(--text-2);border-radius:8px;padding:4px 8px;font:600 12px 'Prompt',sans-serif;cursor:pointer;white-space:nowrap}
-.rr-btn:hover{border-color:#1d4ed8;color:#1d4ed8}.rr-btn[data-k="2"]{background:transparent}.rr-btn:disabled{opacity:.6;cursor:wait}
+.rr-btn:hover{border-color:#1d4ed8;color:#1d4ed8}
+.rr-m{display:none;margin-top:6px;border:1px solid #1d4ed8;background:#eff6ff;color:#1d4ed8;border-radius:9px;padding:5px 10px;font:600 12.5px 'Prompt',sans-serif;cursor:pointer;white-space:nowrap}
+:root[data-theme="dark"] .rr-m{background:#172554;color:#93c5fd;border-color:#1e40af}
+@media (max-width:760px),(pointer:coarse){ .rr-m{display:inline-block} .sz-tbl th.rr,.sz-tbl td.rr{display:none} }.rr-btn[data-k="2"]{background:transparent}.rr-btn:disabled{opacity:.6;cursor:wait}
 </style>
 </head>
 <body>
@@ -1571,11 +1574,11 @@ function renderTable(F){
   const pv = !!STAFF;
   $('lockCard').hidden = pv; $('tblCard').hidden = !pv; $('csvBtn').hidden = !pv;
   if(!pv){ $('tbl').innerHTML = ''; $('moreBtn').hidden = true; return; }
-  const head = `<thead><tr><th>วันที่</th><th>ชื่อ - สกุล</th><th>ประเภท / ระดับ</th><th>สถานศึกษา / ที่ทำงาน</th><th>พฤติกรรม / สถานที่</th><th>ติดต่อ</th><th>รูป</th><th>รายงาน</th></tr></thead>`;
+  const head = `<thead><tr><th>วันที่</th><th>ชื่อ - สกุล</th><th>ประเภท / ระดับ</th><th>สถานศึกษา / ที่ทำงาน</th><th>พฤติกรรม / สถานที่</th><th>ติดต่อ</th><th>รูป</th><th class="rr">รายงาน</th></tr></thead>`;
   const rows = F.slice(0, SHOW).map((r,i)=>{
     const s = STAFF[r.row] || {};
     return `<tr style="--d:${Math.min(i,14)*35}ms"><td class="d">${dLabel(r.date)}${s.time?`<small>${esc(s.time.slice(0,5))} น.</small>`:''}</td>`
-      + `<td class="nm"><b>${esc(s.name||'–')}</b><small>${s.nick?`(${esc(s.nick)}) `:''}${r.age!=null?`อายุ ${r.age} ปี`:''}</small></td>`
+      + `<td class="nm"><b>${esc(s.name||'–')}</b><small>${s.nick?`(${esc(s.nick)}) `:''}${r.age!=null?`อายุ ${r.age} ปี`:''}</small><button class="rr-m" type="button" data-row="${r.row}">📄 รายงาน PDF</button></td>`
       + `<td><div>${esc(r.type||'–')}</div><span class="lv ${LV(r.level)}">${esc(r.level||'ไม่ระบุ')}</span></td>`
       + `<td>${esc(s.work||'–')}<small>${esc(r.edu||'')}</small></td>`
       + `<td>${esc(s.behave||'–')}<small>${s.place && s.place!=='-'?`📍 ${esc(s.place)}`:''}${r.weapon?` · ⚠️ ${esc(s.weapon)}`:''}</small></td>`
@@ -1640,7 +1643,7 @@ async function showPhotos(rowNo){
 }
 $('phClose').addEventListener('click', ()=>$('phDlg').close());
 $('phDlg').addEventListener('click', e=>{ if(e.target===$('phDlg')) $('phDlg').close(); });
-$('tbl').addEventListener('click', e=>{ const b = e.target.closest('.ph-btn'); if(b) showPhotos(+b.dataset.row); const k = e.target.closest('.rr-btn'); if(k && window.riskReport) riskReport(+k.dataset.row, +k.dataset.k, k); });
+$('tbl').addEventListener('click', e=>{ const b = e.target.closest('.ph-btn'); if(b) showPhotos(+b.dataset.row); const k = e.target.closest('.rr-btn'); if(k && window.riskReport) riskReport(+k.dataset.row, +k.dataset.k, k); const m = e.target.closest('.rr-m'); if(m && window.riskReportPick) riskReportPick(+m.dataset.row, m); });
 $('csvBtn').addEventListener('click', ()=>{
   if(!STAFF) return;
   const F = filtered();
@@ -1943,7 +1946,7 @@ async function load(quiet, pre){
 </script>
 <script>/* สลับแท็บ: เนื้อหาจางเข้า */document.addEventListener('click',e=>{ if(e.target.closest('[data-view]')) document.documentElement.classList.add('tabbed'); },true);</script>
 <script src="snap.js?v=6"></script>
-<script src="risk-report.js?v=3"></script>
+<script src="risk-report.js?v=6"></script>
 <script>
 SnapDash({ snapBtn:'dashSnap', printBtn:'dashPrint', designBtn:'dashDesign', icon:'⚠️', title:'รายงานสรุปกลุ่มเสี่ยงในพื้นที่', file:'สรุปกลุ่มเสี่ยง', pad:16, printWidths:[1000, 1150, 1300, 1450],
   root: ()=>document.getElementById('panelList'),

@@ -169,6 +169,77 @@ ${more.length ? `<div class="st">ส่วนที่ 5 รูปถ่าย�
     if(d.readyState === 'complete') go(); else f.onload = go;
   }
 
+
+  /* ---------- มือถือ: สร้างไฟล์ PDF จริงในเครื่อง (มือถือสั่งพิมพ์จาก iframe ไม่ได้) ---------- */
+  const MOBILE = /iP(hone|ad|od)|Android/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) || matchMedia('(pointer:coarse)').matches;
+  const loadJS = (src, test)=> test() ? Promise.resolve() : new Promise((res, rej)=>{ const sc = document.createElement('script'); sc.src = src; sc.onload = res; sc.onerror = ()=>rej(new Error('load')); document.head.appendChild(sc); });
+  const toData = u=>fetch(u).then(r=>r.blob()).then(b=>new Promise(res=>{ const fr = new FileReader(); fr.onload = ()=>res(fr.result); fr.readAsDataURL(b); }));
+  let sarabunP = null;
+  const sarabunCSS = ()=> sarabunP = sarabunP || fetch('https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap').then(r=>r.text()).then(async css=>{
+    const out = [];
+    let blocks = css.split(/(?=\/\* )/).filter(b=>/\/\* (thai|latin) \*\//.test(b));
+    if(!blocks.length) blocks = css.match(/@font-face\s*\{[^}]*\}/g) || [];
+    for(const b of blocks){ const m = b.match(/url\((https:[^)]+)\)/); out.push(m ? b.replace(m[1], await toData(m[1])) : b); }
+    return out.join('\n');
+  }).catch(()=>{ sarabunP = null; return ''; });
+  /* ครอบ CSS ของรายงานให้มีผลเฉพาะในกล่อง #rrStage (ไม่ไปชนกับสไตล์ของหน้าเว็บ) */
+  const scope = css=> css.replace(/@page\{[^}]*\}/g, '').replace(/(^|\})\s*([^{}@]+)\{/g, (m, b, sel)=> b + sel.split(',').map(x=>{ x = x.trim(); return /^(html|body)$/.test(x) ? '#rrStage' : '#rrStage ' + x; }).join(',') + '{');
+  async function makePdf(css, body, title){
+    await Promise.all([
+      loadJS('https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js', ()=>!!window.htmlToImage),
+      loadJS('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', ()=>!!(window.jspdf && window.jspdf.jsPDF))]);
+    const fcss = await sarabunCSS();
+    document.getElementById('rrStage')?.remove();
+    /* แยกไว้ใน iframe เพื่อไม่ให้สไตล์ของหน้าเว็บปนกับรายงาน */
+    const stage = document.createElement('iframe'); stage.id = 'rrStage';
+    stage.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;height:1123px;border:0;background:#fff';
+    document.body.appendChild(stage);
+    const sd = stage.contentDocument;
+    sd.open(); sd.write(`<!doctype html><html lang="th"><head><meta charset="utf-8"><style>${fcss}</style><style>${BASE}${css}.page{width:794px;min-height:1123px}</style></head><body><div class="page">${body}</div></body></html>`); sd.close();
+    try{
+      try{ await sd.fonts.load("600 16px Sarabun"); await sd.fonts.load("400 16px Sarabun"); await sd.fonts.ready; }catch(_){}
+      await Promise.all([...sd.images].map(im=>im.complete ? 0 : new Promise(r=>{ im.onload = im.onerror = r; })));
+      await new Promise(r=>setTimeout(r, 150));
+      const pg = sd.querySelector('.page'), H = Math.max(1123, pg.scrollHeight);
+      const opt = { pixelRatio: 2, backgroundColor: '#ffffff', width: 794, height: H, fontEmbedCSS: fcss || undefined,
+        imagePlaceholder: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7' };
+      await htmlToImage.toCanvas(pg, opt);                         // รอบแรก: โหลดฟอนต์/รูป
+      const cv = await htmlToImage.toCanvas(pg, opt);
+      const pdf = new window.jspdf.jsPDF({unit: 'mm', format: 'a4', orientation: 'portrait', compress: true});
+      const pagePx = Math.round(cv.width * 297 / 210), n = Math.max(1, Math.ceil((cv.height - 4) / pagePx)), previews = [];
+      for(let i = 0; i < n; i++){
+        const c = document.createElement('canvas'); c.width = cv.width; c.height = pagePx;
+        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+        g.drawImage(cv, 0, i * pagePx, cv.width, Math.min(pagePx, cv.height - i * pagePx), 0, 0, cv.width, Math.min(pagePx, cv.height - i * pagePx));
+        const url = c.toDataURL('image/jpeg', 0.9); previews.push(url);
+        if(i) pdf.addPage();
+        pdf.addImage(url, 'JPEG', 0, 0, 210, 297);
+      }
+      pdf.setProperties({title});
+      return { blob: pdf.output('blob'), previews };
+    } finally { stage.remove(); }
+  }
+  function pdfDialog(blob, previews, name){
+    document.getElementById('rrDlg')?.remove();
+    if(!document.getElementById('rrDlgCss')){ const st = document.createElement('style'); st.id = 'rrDlgCss'; st.textContent = `#rrDlg{position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.65);display:flex;align-items:center;justify-content:center;padding:12px;font-family:'Prompt',sans-serif}
+#rrDlg .bx{background:#fff;color:#0f172a;border-radius:16px;width:100%;max-width:560px;max-height:94vh;display:flex;flex-direction:column;overflow:hidden}
+#rrDlg .hd{padding:10px 14px;font-weight:700;font-size:15px;border-bottom:1px solid #e2e8f0}#rrDlg .hd small{display:block;font-weight:500;color:#64748b;font-size:12px}
+#rrDlg .im{overflow:auto;background:#e2e8f0;padding:10px;display:flex;flex-direction:column;gap:10px}#rrDlg .im img{width:100%;display:block;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+#rrDlg .ac{display:flex;gap:8px;padding:10px 12px}#rrDlg button{flex:1;border:0;border-radius:10px;padding:12px 8px;font:600 14.5px 'Prompt',sans-serif;cursor:pointer}
+#rrDlg .go{background:#06c755;color:#fff}#rrDlg .dl{background:#1d4ed8;color:#fff}#rrDlg .cl{background:#e2e8f0;color:#0f172a;flex:.6}`; document.head.appendChild(st); }
+    let file = null; try{ file = new File([blob], name, {type: 'application/pdf'}); }catch(_){}
+    const canShare = !!(file && navigator.canShare && navigator.canShare({files: [file]}));
+    const u = URL.createObjectURL(blob), d = document.createElement('div'); d.id = 'rrDlg';
+    d.innerHTML = `<div class="bx"><div class="hd">📄 ${e(name)}<small>ไฟล์ PDF ขนาด A4 · ${previews.length} หน้า · ${(blob.size/1024).toFixed(0)} KB</small></div><div class="im">${previews.map(p=>`<img src="${p}" alt="ตัวอย่างหน้า">`).join('')}</div>
+<div class="ac">${canShare ? '<button class="go" type="button">📤 แชร์ PDF</button>' : ''}<button class="dl" type="button">${canShare ? '⬇️ เปิด/บันทึก' : '⬇️ บันทึก PDF'}</button><button class="cl" type="button">ปิด</button></div></div>`;
+    const close = ()=>{ d.remove(); setTimeout(()=>URL.revokeObjectURL(u), 60000); };
+    d.querySelector('.cl').onclick = close;
+    d.addEventListener('click', ev=>{ if(ev.target === d) close(); });
+    if(canShare) d.querySelector('.go').onclick = async ()=>{ try{ await navigator.share({files: [file], title: name}); }catch(_){} };
+    d.querySelector('.dl').onclick = ()=>{ const a = document.createElement('a'); a.href = u; a.download = name; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); };
+    document.body.appendChild(d);
+  }
+
   window.riskReport = async function(rowNo, kind, btn){
     if(!STAFF) return;
     const old = btn ? btn.textContent : ''; if(btn){ btn.disabled = true; btn.textContent = '⏳'; }
@@ -176,10 +247,30 @@ ${more.length ? `<div class="st">ส่วนที่ 5 รูปถ่าย�
       const d = await build(rowNo);
       const {css, body} = kind === 2 ? style4(d, false) : kind === 3 ? style4(d, true) : style1(d);
       const title = `รายงานบุคคล_${(d.name || d.no).replace(/\s+/g,'_')}_แบบ${kind}`;
-      print(`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>${e(title)}</title>${FONT}<style>${BASE}${css}</style></head><body><div class="page">${body}</div></body></html>`, title);
+      if(MOBILE || window.RR_FORCE_PDF){
+        if(typeof toast === 'function') toast('⏳ กำลังสร้างไฟล์ PDF…');
+        const {blob, previews} = await makePdf(css, body, title);
+        pdfDialog(blob, previews, title + '.pdf');
+      } else {
+        print(`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>${e(title)}</title>${FONT}<style>${BASE}${css}</style></head><body><div class="page">${body}</div></body></html>`, title);
+      }
     }catch(err){
       if(err && err.message === 'auth' && typeof authFail === 'function') authFail(err.j, ()=>window.riskReport(rowNo, kind));
-      else if(typeof toast === 'function') toast('⚠️ สร้างรายงานไม่สำเร็จ ลองใหม่อีกครั้ง');
+      else { console.error('riskReport', err); if(typeof toast === 'function') toast('⚠️ สร้างรายงานไม่สำเร็จ ลองใหม่อีกครั้ง'); }
     }finally{ if(btn){ btn.disabled = false; btn.textContent = old; } }
+  };
+
+  /* มือถือ: ปุ่มเดียวใต้ชื่อ → เลือกแบบ */
+  window.riskReportPick = function(rowNo, btn){
+    document.getElementById('rrPick')?.remove();
+    const d = document.createElement('div'); d.id = 'rrPick';
+    d.style.cssText = 'position:fixed;inset:0;z-index:99998;background:rgba(15,23,42,.55);display:flex;align-items:flex-end;justify-content:center;font-family:Prompt,sans-serif';
+    const s = STAFF && STAFF[rowNo] || {};
+    const it = (k, t, sub)=>`<button type="button" data-k="${k}" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:1px solid #e2e8f0;background:#fff;border-radius:12px;padding:12px 14px;margin-top:8px;font:inherit;cursor:pointer;color:#0f172a"><span style="font-size:24px">📄</span><span><b style="font-size:15px">${t}</b><br><small style="color:#64748b">${sub}</small></span></button>`;
+    d.innerHTML = `<div style="background:#f8fafc;width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))"><div style="font-weight:700;font-size:16px">รายงานบุคคล PDF</div><div style="color:#64748b;font-size:13px">${e(s.name || '')}</div>
+${it(1, 'แบบ 1 · ทางการ กรมท่า', 'สี · มีลายน้ำ ใช้ภายในราชการ')}${it(2, 'แบบ 2 · แบบฟอร์มตาราง ขาวดำ', 'ประหยัดหมึก พิมพ์ขาวดำได้ชัด')}${it(3, 'แบบ 3 · แบบฟอร์มตาราง สี', 'ตารางเดียวกับแบบ 2 แต่เป็นสี')}
+<button type="button" class="x" style="width:100%;margin-top:10px;border:0;background:#e2e8f0;border-radius:12px;padding:12px;font:600 15px Prompt,sans-serif">ยกเลิก</button></div>`;
+    d.addEventListener('click', ev=>{ const b = ev.target.closest('[data-k]'); if(b){ d.remove(); window.riskReport(rowNo, +b.dataset.k, btn); } else if(ev.target === d || ev.target.closest('.x')) d.remove(); });
+    document.body.appendChild(d);
   };
 })();
