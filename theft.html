@@ -2572,12 +2572,23 @@ $f('tStatPlace').addEventListener('input', statHint);
 let coordAuto=null;
 function oldCoordOf(name){
   const n=normS(name); if(!n) return null;
-  const core=normS(String(name).split(/\s(?:ต\.|ตำบล|อ\.|อำเภอ|จ\.|จังหวัด)/)[0]);
-  const hit=(RAW||[]).filter(r=>r.coord&&isFinite(r.coord.lat)&&isFinite(r.coord.lng)).map(r=>{ const l=normS(r.location);
-    return {r,score: l===n?3 : (core.length>=6&&l.includes(core))?2 : (l.length>=6&&n.includes(l))?1 : 0}; }).filter(x=>x.score);
+  /* ชื่อสถิติมักสั้นกว่าที่อยู่เต็มในข้อมูล เช่น "เอื้ออาทร 3 เกียรติธานี" ↔ "หมู่บ้านเอื้ออาทรเกียรติธานี ตึก 35 หมู่ที่ 5 …"
+     → ตัดส่วนที่อยู่/คำนำหน้า/ตัวเลขออกแล้วเทียบ + เทียบความคล้ายแบบคู่ตัวอักษร */
+  const key=s=>normS(String(s||'').split(/\s(?:ตึก|อาคาร|หมู่|ม\.|ซอย|ซ\.|ถ\.|ถนน|ต\.|ตำบล|อ\.|อำเภอ|จ\.|จังหวัด)/)[0]).replace(/^(หมู่บ้าน|บ้าน|ร้าน|หน้า|ร\.|บ\.)/,'').replace(/เลขที่|บ้านเลขที่/g,'').replace(/[0-9๐-๙().,\-\/]/g,'');
+  const bg=s=>{ const a=new Map(); for(let i=0;i<s.length-1;i++){ const g=s.slice(i,i+2); a.set(g,(a.get(g)||0)+1); } return a; };
+  const dice=(x,y)=>{ if(x.length<2||y.length<2) return 0; const A=bg(x),B=bg(y); let m=0; A.forEach((c,g)=>{ m+=Math.min(c,B.get(g)||0); }); return 2*m/(x.length-1+y.length-1); };
+  const core=normS(String(name).split(/\s(?:ต\.|ตำบล|อ\.|อำเภอ|จ\.|จังหวัด)/)[0]), kn=key(name);
+  const hit=(RAW||[]).filter(r=>r.coord&&isFinite(r.coord.lat)&&isFinite(r.coord.lng)).map(r=>{ const l=normS(r.location), kl=key(r.location);
+    let score = l===n?3 : (core.length>=6&&l.includes(core))?2.5 : (kn.length>=4&&kl===kn)?2.4 : (l.length>=6&&n.includes(l))?2 : 0;
+    if(!score&&kn.length>=4&&kl.length>=4){ const d=Math.max(dice(kn,kl), kl.includes(kn)||kn.includes(kl)?0.85:0); if(d>=0.75) score=1+d; }
+    return {r,score}; }).filter(x=>x.score);
   if(!hit.length) return null;
-  hit.sort((a,b)=>b.score-a.score || ((b.r.start?+b.r.start:0)-(a.r.start?+a.r.start:0)));
-  return hit[0].r;
+  const best=Math.max(...hit.map(x=>x.score)), top=hit.filter(x=>x.score>=best-0.05);
+  /* หลายเหตุที่สถานที่เดียวกัน → ใช้พิกัดที่ถูกบันทึกบ่อยสุด (เสมอกันเอาเหตุล่าสุด) */
+  const cnt=new Map(); top.forEach(x=>{ const k=(+x.r.coord.lat).toFixed(5)+','+(+x.r.coord.lng).toFixed(5); cnt.set(k,(cnt.get(k)||0)+1); });
+  top.sort((a,b)=>{ const ka=(+a.r.coord.lat).toFixed(5)+','+(+a.r.coord.lng).toFixed(5), kb=(+b.r.coord.lat).toFixed(5)+','+(+b.r.coord.lng).toFixed(5);
+    return (cnt.get(kb)-cnt.get(ka)) || ((b.r.start?+b.r.start:0)-(a.r.start?+a.r.start:0)); });
+  return top[0].r;
 }
 function statCoord(){
   const f=statFind(), lat=$f('tLat'), lng=$f('tLng');
